@@ -16,15 +16,15 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     entities = hass.data[const.DOMAIN][const.SENSOR_PLATFORM]
-    entity_data = [
-        entities[entity]
-        for entity in entities
-        if entities[entity].unique_id == entry.data["unique_id"]
-    ][0]
-    data = {
-        "entity_id": entity_data.entity_id,
-        "state": entity_data.state,
-        "attributes": entity_data.extra_state_attributes,
-        "config_entry": entry.as_dict(),
-    }
+    # UI-created entries keep their config in options, so unique_id is only
+    # present in data for legacy entries - fall back to the entry_id.
+    unique_id = entry.data.get("unique_id", entry.entry_id)
+    entity_data = next(
+        (entity for entity in entities.values() if entity.unique_id == unique_id), None
+    )
+    data: dict[str, Any] = {"config_entry": entry.as_dict()}
+    if entity_data is not None:
+        data["entity_id"] = entity_data.entity_id
+        data["state"] = entity_data.state
+        data["attributes"] = entity_data.extra_state_attributes
     return data
