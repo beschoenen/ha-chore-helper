@@ -178,6 +178,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             try:
                 entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
                 entity.update_state()
+                entity.async_write_ha_state()
             except KeyError as err:
                 LOGGER.error("Failed updating state for %s - %s", entity_id, err)
 
@@ -191,6 +192,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
                 entity.last_completed = dt_util.as_local(last_completed)
                 entity.update_state()
+                entity.async_write_ha_state()
             except KeyError as err:
                 LOGGER.error(
                     "Failed setting last completed for %s - %s", entity_id, err

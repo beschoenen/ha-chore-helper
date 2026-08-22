@@ -378,6 +378,7 @@ class Chore(RestoreEntity):
                 self.name,
             )
         self.update_state()
+        self.async_write_ha_state()
 
     async def remove_date(self, chore_date: date | None = None) -> None:
         """Remove date from chore dates."""
@@ -399,6 +400,7 @@ class Chore(RestoreEntity):
                 self.name,
             )
         self.update_state()
+        self.async_write_ha_state()
 
     async def offset_date(self, offset: int, chore_date: date | None = None) -> None:
         """Offset date in chore dates."""
@@ -421,6 +423,7 @@ class Chore(RestoreEntity):
         offset_dates.sort()
         self._offset_dates = " ".join(offset_dates)
         self.update_state()
+        self.async_write_ha_state()
 
     def get_next_due_date(self, start_date: date, ignore_today=False) -> date | None:
         """Get next date from self._due_dates."""
