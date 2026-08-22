@@ -11,29 +11,47 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import Throttle
 
-from .const import CALENDAR_NAME, CALENDAR_PLATFORM, DOMAIN, SENSOR_PLATFORM
+from . import helpers
+from .const import (
+    CALENDAR_NAME,
+    CALENDAR_OWNER,
+    CALENDAR_PLATFORM,
+    DOMAIN,
+    SENSOR_PLATFORM,
+)
 
 MIN_TIME_BETWEEN_UPDATES = timedelta(minutes=1)
 
 
-# pylint: disable=unused-argument
 async def async_setup_entry(
-    _: HomeAssistant, config_entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Add calendar entity to HA."""
+    """Add the single shared chore calendar, for the first entry to claim it.
+
+    Every chore is its own config entry, but they all share one calendar, so
+    only the entry that claims ownership creates the entity.
+    """
+    domain_data = hass.data[DOMAIN]
+    if CALENDAR_OWNER in domain_data:
+        return
+    domain_data[CALENDAR_OWNER] = config_entry.entry_id
     async_add_entities([ChoreCalendar()], True)
 
 
 class ChoreCalendar(CalendarEntity):
     """The chore helper calendar class."""
 
-    instances = False
-
     def __init__(self) -> None:
         """Create empty calendar."""
         self._cal_data: dict = {}
         self._attr_name = CALENDAR_NAME
-        ChoreCalendar.instances = True
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Release ownership so another entry can create the calendar again."""
+        await super().async_will_remove_from_hass()
+        self.hass.data[DOMAIN].pop(CALENDAR_OWNER, None)
 
     @property
     def event(self) -> CalendarEvent | None:
@@ -104,7 +122,7 @@ class EntitiesCalendarData:
                 continue
             chore = hass.data[DOMAIN][SENSOR_PLATFORM][entity]
             start = chore.get_next_due_date(start_date, True)
-            today = datetime.now().date()
+            today = helpers.now().date()
             while start is not None and start_date <= start <= end_date:
                 if chore.show_overdue_today and (start < today):
                     start = today

@@ -284,6 +284,9 @@ class ChoreHelperConfigFlowHandler(SchemaConfigFlowHandler, domain=const.DOMAIN)
 
     config_flow = CONFIG_FLOW
     options_flow = OPTIONS_FLOW
+    # Reload the entry when the options change. Requires HA >= 2025.10 and is
+    # mutually exclusive with a config entry update listener.
+    options_flow_reloads = True
     VERSION = const.CONFIG_VERSION
 
     @callback

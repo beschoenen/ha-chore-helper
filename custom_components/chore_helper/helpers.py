@@ -49,16 +49,6 @@ def dates_to_texts(dates: list[date]) -> list[str]:
     return converted
 
 
-def time_text(value: Any) -> str:
-    """Have to store time as text - datetime is not JSON serializable."""
-    if value is None or value == "":
-        return ""
-    try:
-        return datetime.strptime(value, "%H:%M").time().strftime("%H:%M")
-    except ValueError as error:
-        raise vol.Invalid(f"Invalid date: {value}") from error
-
-
 def month_day_text(value: Any) -> str:
     """Validate format month/day."""
     if value is None or value == "":

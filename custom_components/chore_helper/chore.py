@@ -8,7 +8,6 @@ from collections.abc import Generator
 from dateutil.relativedelta import relativedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
     ATTR_HIDDEN,
     CONF_NAME,
@@ -17,9 +16,6 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import const, helpers
 from .const import LOGGER
-from .calendar import EntitiesCalendarData
-
-PLATFORMS: list[str] = [const.CALENDAR_PLATFORM]
 
 
 class Chore(RestoreEntity):
@@ -134,29 +130,19 @@ class Chore(RestoreEntity):
             self._add_dates = state.attributes.get(const.ATTR_ADD_DATES, None)
             self._remove_dates = state.attributes.get(const.ATTR_REMOVE_DATES, None)
 
-        # Create or add to calendar
+        # Add to the shared chore calendar
         if not self.hidden:
-            if const.CALENDAR_PLATFORM not in self.hass.data[const.DOMAIN]:
-                self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM] = (
-                    EntitiesCalendarData(self.hass)
-                )
-                LOGGER.debug("Creating chore calendar")
-                await self.hass.config_entries.async_forward_entry_setups(
-                    self.config_entry, PLATFORMS
-                )
-
             self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].add_entity(
                 self.entity_id
             )
 
     async def async_will_remove_from_hass(self) -> None:
-        """When sensor is removed from HA, remove it and its calendar entity."""
+        """When sensor is removed from HA, remove it from the calendar."""
         await super().async_will_remove_from_hass()
         del self.hass.data[const.DOMAIN][const.SENSOR_PLATFORM][self.entity_id]
-        if const.CALENDAR_PLATFORM in self.hass.data[const.DOMAIN]:
-            self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].remove_entity(
-                self.entity_id
-            )
+        self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].remove_entity(
+            self.entity_id
+        )
 
     @property
     def unique_id(self) -> str:
@@ -238,14 +224,7 @@ class Chore(RestoreEntity):
             const.ATTR_ADD_DATES: self.add_dates,
             const.ATTR_REMOVE_DATES: self.remove_dates,
             ATTR_UNIT_OF_MEASUREMENT: self.native_unit_of_measurement,
-            # Needed for translations to work
-            ATTR_DEVICE_CLASS: self.DEVICE_CLASS,
         }
-
-    @property
-    def DEVICE_CLASS(self) -> str:  # pylint: disable=C0103
-        """Return the class of the sensor."""
-        return const.DEVICE_CLASS
 
     def __repr__(self) -> str:
         """Return main sensor parameters."""
@@ -316,7 +295,7 @@ class Chore(RestoreEntity):
             return date(year, self._first_month, 1)
         return day
 
-    def chore_schedule(self) -> Generator[date, None, None]:
+    def chore_schedule(self) -> Generator[date]:
         """Get dates within configured date range."""
         start_date: date = self._calculate_start_date()
         for _ in range(int(self._forecast_dates) + 1):

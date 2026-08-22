@@ -1,4 +1,4 @@
-"""Tests for reloading a chore after its options are edited."""
+"""Tests for unloading and reloading a chore config entry."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.chore_helper import const
+from custom_components.chore_helper.config_flow import ChoreHelperConfigFlowHandler
 
 OPTIONS = {
     const.CONF_FREQUENCY: "every-n-days",
@@ -18,12 +19,15 @@ OPTIONS = {
 }
 
 
-async def _setup_chore(hass: HomeAssistant) -> tuple[MockConfigEntry, str]:
+async def _setup_chore(
+    hass: HomeAssistant, title: str = "Test chore", **options
+) -> tuple[MockConfigEntry, str]:
     """Set up a single chore and return its config entry and entity id."""
+    known = set(hass.data.get(const.DOMAIN, {}).get(const.SENSOR_PLATFORM, {}))
     entry = MockConfigEntry(
         domain=const.DOMAIN,
-        title="Test chore",
-        options=OPTIONS,
+        title=title,
+        options={**OPTIONS, **options},
         version=const.CONFIG_VERSION,
     )
     entry.add_to_hass(hass)
@@ -31,9 +35,9 @@ async def _setup_chore(hass: HomeAssistant) -> tuple[MockConfigEntry, str]:
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
 
-    entity_ids = list(hass.data[const.DOMAIN][const.SENSOR_PLATFORM])
-    assert len(entity_ids) == 1
-    return entry, entity_ids[0]
+    added = set(hass.data[const.DOMAIN][const.SENSOR_PLATFORM]) - known
+    assert len(added) == 1
+    return entry, added.pop()
 
 
 async def test_entry_can_be_unloaded(hass: HomeAssistant) -> None:
@@ -47,14 +51,11 @@ async def test_entry_can_be_unloaded(hass: HomeAssistant) -> None:
     assert entity_id not in hass.data[const.DOMAIN][const.SENSOR_PLATFORM]
 
 
-async def test_options_update_keeps_entity_available(hass: HomeAssistant) -> None:
-    """Editing the options must reload the entry, not leave the entity broken."""
+async def test_reload_keeps_entity_available(hass: HomeAssistant) -> None:
+    """Reloading must leave the chore loaded and available."""
     entry, entity_id = await _setup_chore(hass)
-    assert hass.states.get(entity_id) is not None
 
-    hass.config_entries.async_update_entry(
-        entry, options={**OPTIONS, const.CONF_PERIOD: 14}
-    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
@@ -62,23 +63,41 @@ async def test_options_update_keeps_entity_available(hass: HomeAssistant) -> Non
     assert state is not None
     assert state.state != STATE_UNAVAILABLE
 
-    # The reloaded entity is the new one, holding the updated options.
-    chore = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-    assert chore.config_entry.options[const.CONF_PERIOD] == 14
+
+async def test_options_flow_reloads_and_has_no_update_listener(
+    hass: HomeAssistant,
+) -> None:
+    """The options flow owns the reload, so no update listener may exist.
+
+    Home Assistant raises ValueError when an options flow that reloads is
+    combined with a config entry update listener, so these two facts have to
+    stay in step.
+    """
+    entry, _ = await _setup_chore(hass)
+
+    assert ChoreHelperConfigFlowHandler.options_flow_reloads is True
+    assert not entry.update_listeners
 
 
-async def test_repeated_options_updates_reload_once(hass: HomeAssistant) -> None:
-    """The update listener must not accumulate across reloads."""
+async def test_updated_options_applied_on_reload(hass: HomeAssistant) -> None:
+    """Mirror what HA does when an options flow finishes, and check the result.
+
+    HA calls async_update_entry followed by async_schedule_reload; this asserts
+    our half of that contract without depending on the HA version that added
+    the automatic reload.
+    """
     entry, entity_id = await _setup_chore(hass)
 
-    for period in (14, 21, 28):
-        hass.config_entries.async_update_entry(
-            entry, options={**OPTIONS, const.CONF_PERIOD: period}
-        )
-        await hass.async_block_till_done()
-        assert entry.state is ConfigEntryState.LOADED
+    assert hass.config_entries.async_update_entry(
+        entry, options={**OPTIONS, const.CONF_PERIOD: 14}
+    )
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+    await hass.async_block_till_done()
 
-    assert len(entry.update_listeners) == 1
+    assert entry.state is ConfigEntryState.LOADED
     state = hass.states.get(entity_id)
     assert state is not None
     assert state.state != STATE_UNAVAILABLE
+
+    chore = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
+    assert chore.config_entry.options[const.CONF_PERIOD] == 14

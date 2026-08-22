@@ -10,7 +10,7 @@ DOMAIN = "chore_helper"
 CALENDAR_NAME = "Chores"
 SENSOR_PLATFORM = "sensor"
 CALENDAR_PLATFORM = "calendar"
-ATTRIBUTION = "Data is provided by chore_helper"
+CALENDAR_OWNER = "calendar_owner"
 CONFIG_VERSION = 6
 
 ATTR_NEXT_DATE = "next_due_date"
@@ -23,11 +23,6 @@ ATTR_OFFSET_DATES = "offset_dates"
 ATTR_ADD_DATES = "add_dates"
 ATTR_REMOVE_DATES = "remove_dates"
 
-BINARY_SENSOR_DEVICE_CLASS = "connectivity"
-DEVICE_CLASS = "chore_helper__schedule"
-
-CONF_SENSOR = "sensor"
-CONF_ENABLED = "enabled"
 CONF_FORECAST_DATES = "forecast_dates"
 CONF_SHOW_OVERDUE_TODAY = "show_overdue_today"
 CONF_FREQUENCY = "frequency"
@@ -45,18 +40,14 @@ CONF_CHORE_DAY = "chore_day"
 CONF_WEEKDAY_ORDER_NUMBER = "weekday_order_number"
 CONF_FORCE_WEEK_NUMBERS = "force_week_order_numbers"
 CONF_DATE = "date"
-CONF_TIME = "time"
 CONF_PERIOD = "period"
 CONF_FIRST_WEEK = "first_week"
 CONF_START_DATE = "start_date"
-CONF_SENSORS = "sensors"
 CONF_DATE_FORMAT = "date_format"
 
-DEFAULT_NAME = DOMAIN
 DEFAULT_FIRST_MONTH = "jan"
 DEFAULT_LAST_MONTH = "dec"
 DEFAULT_FREQUENCY = "every-n-days"
-DEFAULT_PERIOD = 1
 DEFAULT_FIRST_WEEK = 1
 DEFAULT_DATE_FORMAT = "%b-%d-%Y"
 DEFAULT_FORECAST_DATES = 10
@@ -66,10 +57,6 @@ DEFAULT_ICON_NORMAL = "mdi:broom"
 DEFAULT_ICON_TODAY = "mdi:bell"
 DEFAULT_ICON_TOMORROW = "mdi:bell-outline"
 DEFAULT_ICON_OVERDUE = "mdi:bell-alert"
-ICON = DEFAULT_ICON_NORMAL
-
-STATE_TODAY = "today"
-STATE_TOMORROW = "tomorrow"
 
 FREQUENCY_OPTIONS = [
     selector.SelectOptionDict(value="every-n-days", label="Every [x] days"),

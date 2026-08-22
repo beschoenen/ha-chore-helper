@@ -6,67 +6,21 @@ https://github.com/bmcclure/ha-chore-helper
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 import homeassistant.helpers.config_validation as cv
 import homeassistant.util.dt as dt_util
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    ATTR_HIDDEN,
-    CONF_ENTITIES,
-    CONF_ENTITY_ID,
-    WEEKDAYS,
-)
+from homeassistant.const import CONF_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 import voluptuous as vol
 
 from . import const, helpers
+from .calendar import EntitiesCalendarData
 from .const import LOGGER
 
-PLATFORMS: list[str] = [const.SENSOR_PLATFORM]
+PLATFORMS: list[str] = [const.SENSOR_PLATFORM, const.CALENDAR_PLATFORM]
 
-MIN_TIME_BETWEEN_UPDATES = timedelta(seconds=30)
-
-months = [m["value"] for m in const.MONTH_OPTIONS]
-frequencies = [f["value"] for f in const.FREQUENCY_OPTIONS]
-
-SENSOR_SCHEMA = vol.Schema(
-    {
-        vol.Required(const.CONF_FREQUENCY): vol.In(frequencies),
-        vol.Required(const.CONF_ICON_NORMAL): cv.icon,
-        vol.Optional(const.CONF_ICON_TODAY): cv.icon,
-        vol.Optional(const.CONF_ICON_TOMORROW): cv.icon,
-        vol.Optional(ATTR_HIDDEN): cv.boolean,
-        vol.Optional(const.CONF_MANUAL): cv.boolean,
-        vol.Optional(const.CONF_DATE): helpers.month_day_text,
-        vol.Optional(const.CONF_TIME): cv.time,
-        vol.Optional(CONF_ENTITIES): cv.entity_ids,
-        vol.Optional(const.CONF_CHORE_DAY): vol.In(WEEKDAYS),
-        vol.Optional(const.CONF_FIRST_MONTH): vol.In(months),
-        vol.Optional(const.CONF_LAST_MONTH): vol.In(months),
-        vol.Optional(const.CONF_WEEKDAY_ORDER_NUMBER): vol.All(
-            vol.Coerce(int), vol.Range(min=1, max=5)
-        ),
-        vol.Optional(const.CONF_PERIOD): vol.All(
-            vol.Coerce(int), vol.Range(min=1, max=1000)
-        ),
-        vol.Optional(const.CONF_FIRST_WEEK): vol.All(
-            vol.Coerce(int), vol.Range(min=1, max=52)
-        ),
-        vol.Optional(const.CONF_START_DATE): cv.date,
-        vol.Optional(const.CONF_DATE_FORMAT): cv.string,
-    },
-    extra=vol.ALLOW_EXTRA,
-)
-
-CONFIG_SCHEMA = vol.Schema(
-    {
-        const.DOMAIN: vol.Schema(
-            {vol.Optional(const.CONF_SENSORS): vol.All(cv.ensure_list, [SENSOR_SCHEMA])}
-        )
-    },
-    extra=vol.ALLOW_EXTRA,
-)
+# This integration is configured through the UI only.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(const.DOMAIN)
 
 COMPLETE_NOW_SCHEMA = vol.Schema(
     {
@@ -92,13 +46,6 @@ REMOVE_DATE_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(const.CONF_DATE): cv.date,
-    }
-)
-
-ADD_REMOVE_TIME_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Required(const.CONF_TIME): cv.time,
     }
 )
 
@@ -200,6 +147,11 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     hass.data.setdefault(const.DOMAIN, {})
     hass.data[const.DOMAIN].setdefault(const.SENSOR_PLATFORM, {})
+    # The calendar is shared by every chore, so it is created up front rather
+    # than lazily by whichever chore entity happens to be added first.
+    hass.data[const.DOMAIN].setdefault(
+        const.CALENDAR_PLATFORM, EntitiesCalendarData(hass)
+    )
     hass.services.async_register(
         const.DOMAIN,
         "complete",
@@ -234,9 +186,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         config_entry.title,
         config_entry.options[const.CONF_FREQUENCY],
     )
-    config_entry.async_on_unload(config_entry.add_update_listener(update_listener))
-
-    # Add sensor
+    # No update listener is registered here on purpose: the options flow
+    # reloads the entry itself (see ChoreHelperConfigFlowHandler), and Home
+    # Assistant rejects the combination of the two.
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
     return True
 
@@ -244,19 +196,3 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Unload a config entry - required for the entry to be reloadable."""
     return await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
-
-
-async def async_remove_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """Handle removal of an entry."""
-    try:
-        await hass.config_entries.async_forward_entry_unload(
-            config_entry, const.SENSOR_PLATFORM
-        )
-        LOGGER.info("Successfully removed sensor from the chore_helper integration")
-    except ValueError:
-        pass
-
-
-async def update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Update listener - reload entry after options update."""
-    await hass.config_entries.async_reload(entry.entry_id)
