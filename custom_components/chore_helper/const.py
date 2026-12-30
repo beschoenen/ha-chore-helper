@@ -40,14 +40,12 @@ CONF_WEEKDAY_ORDER_NUMBER = "weekday_order_number"
 CONF_FORCE_WEEK_NUMBERS = "force_week_order_numbers"
 CONF_DATE = "date"
 CONF_PERIOD = "period"
-CONF_FIRST_WEEK = "first_week"
 CONF_START_DATE = "start_date"
 CONF_DATE_FORMAT = "date_format"
 
 DEFAULT_FIRST_MONTH = "jan"
 DEFAULT_LAST_MONTH = "dec"
 DEFAULT_FREQUENCY = "every-n-days"
-DEFAULT_FIRST_WEEK = 1
 DEFAULT_DATE_FORMAT = "%b-%d-%Y"
 DEFAULT_FORECAST_DATES = 10
 DEFAULT_SHOW_OVERDUE_TODAY = False

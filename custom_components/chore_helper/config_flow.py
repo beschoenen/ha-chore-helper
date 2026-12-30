@@ -222,20 +222,6 @@ async def detail_config_schema(
                 )
             )
 
-        if frequency in const.WEEKLY_FREQUENCY:
-            options_schema[
-                required(
-                    const.CONF_FIRST_WEEK, handler.options, const.DEFAULT_FIRST_WEEK
-                )
-            ] = selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=1,
-                    max=52,
-                    mode=selector.NumberSelectorMode.BOX,
-                    unit_of_measurement="weeks",
-                )
-            )
-
         if frequency not in const.YEARLY_FREQUENCY:
             options_schema[
                 optional(

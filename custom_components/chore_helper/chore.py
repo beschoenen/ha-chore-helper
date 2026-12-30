@@ -523,6 +523,11 @@ class Chore(RestoreEntity):
             start_date = max(start_date, self.last_completed.date() + timedelta(days=1))
         return self.move_to_range(start_date)
 
+    @property
+    def _is_after(self) -> bool:
+        """Check if the period starts at the last completion."""
+        return self._frequency.startswith("after-")
+
     def _configured_start_date(self) -> date:
         """Get the start date from the options."""
         if self._start_date is not None:
@@ -532,7 +537,7 @@ class Chore(RestoreEntity):
     def _calculate_schedule_start_date(self) -> date:
         """Calculate start date for scheduling offsets."""
         start_date = self._configured_start_date()
-        if self._frequency.startswith("after-") and self.last_completed is not None:
+        if self._is_after and self.last_completed is not None:
             start_date = max(
                 start_date, self._add_period_offset(self.last_completed.date())
             )

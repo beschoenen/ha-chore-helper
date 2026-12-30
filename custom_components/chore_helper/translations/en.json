@@ -27,7 +27,6 @@
                     "first_month": "First due month",
                     "last_month": "Last due month",
                     "period": "Due every/after",
-                    "first_week": "First due week (1-52)",
                     "start_date": "Start date",
                     "day_of_month": "Day of month",
                     "due_date_offset": "Offset each due date",
@@ -46,7 +45,6 @@
             "weekday_order_number": "Select 1 or more days",
             "week_order_number": "Select 1 or more weeks",
             "period": "Period must be a number between 1 and 1000",
-            "first_week": "First week must be a number between 1 and 52",
             "date": "Invalid date format!"
         },
         "abort": {
@@ -80,7 +78,6 @@
                     "first_month": "First due month",
                     "last_month": "Last due month",
                     "period": "Due every/after",
-                    "first_week": "First due week (1-52)",
                     "start_date": "Start date",
                     "day_of_month": "Day of month",
                     "due_date_offset": "Offset each due date",
@@ -99,7 +96,6 @@
             "weekday_order_number": "Select 1 or more days",
             "week_order_number": "Select 1 or more weeks",
             "period": "Period must be a number between 1 and 1000",
-            "first_week": "First week must be a number between 1 and 52",
             "date": "Invalid date format!"
         }
     },
