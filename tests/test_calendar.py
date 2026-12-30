@@ -4,13 +4,21 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from freezegun.api import FrozenDateTimeFactory
 import homeassistant.util.dt as dt_util
+import pytest
 from homeassistant.const import ATTR_HIDDEN
 from homeassistant.core import HomeAssistant
 
 from custom_components.chore_helper import const
 
 from .test_reload import _setup_chore
+
+
+@pytest.fixture(autouse=True)
+def fixed_time(freezer: FrozenDateTimeFactory) -> None:
+    """Keep the forecast of the test chore, which starts on 2026-08-01, in view."""
+    freezer.move_to("2026-08-22 13:00:00+00:00")
 
 
 def _calendar_entity_ids(hass: HomeAssistant) -> list[str]:
