@@ -9,12 +9,16 @@ from __future__ import annotations
 import homeassistant.helpers.config_validation as cv
 import homeassistant.util.dt as dt_util
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ENTITY_ID
+from homeassistant.const import CONF_ENTITY_ID, ENTITY_MATCH_ALL, ENTITY_MATCH_NONE
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.service import async_extract_entity_ids
+from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
 from . import const, helpers
-from .calendar import EntitiesCalendarData
+from .calendar import EntitiesCalendarData, async_move_calendar
+from .chore import Chore
 from .const import LOGGER
 
 PLATFORMS: list[str] = [const.SENSOR_PLATFORM, const.CALENDAR_PLATFORM]
@@ -22,37 +26,23 @@ PLATFORMS: list[str] = [const.SENSOR_PLATFORM, const.CALENDAR_PLATFORM]
 # This integration is configured through the UI only.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(const.DOMAIN)
 
-COMPLETE_NOW_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Optional(const.ATTR_LAST_COMPLETED): cv.datetime,
-    }
+COMPLETE_NOW_SCHEMA = cv.make_entity_service_schema(
+    {vol.Optional(const.ATTR_LAST_COMPLETED): cv.datetime}
 )
 
-UPDATE_STATE_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
-    }
+UPDATE_STATE_SCHEMA = cv.make_entity_service_schema({})
+
+ADD_DATE_SCHEMA = cv.make_entity_service_schema(
+    {vol.Required(const.CONF_DATE): cv.date}
 )
 
-ADD_DATE_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Required(const.CONF_DATE): cv.date,
-    }
+REMOVE_DATE_SCHEMA = cv.make_entity_service_schema(
+    {vol.Optional(const.CONF_DATE): cv.date}
 )
 
-REMOVE_DATE_SCHEMA = vol.Schema(
+OFFSET_DATE_SCHEMA = cv.make_entity_service_schema(
     {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(const.CONF_DATE): cv.date,
-    }
-)
-
-OFFSET_DATE_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_ENTITY_ID): vol.All(cv.ensure_list, [cv.string]),
-        vol.Required(const.CONF_DATE): cv.date,
         vol.Required(const.CONF_OFFSET): vol.All(
             vol.Coerce(int), vol.Range(min=-31, max=31)
         ),
@@ -60,87 +50,59 @@ OFFSET_DATE_SCHEMA = vol.Schema(
 )
 
 
-# pylint: disable=unused-argument
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+async def _async_get_chores(call: ServiceCall) -> list[Chore]:
+    """Get the chores in the target of a service call.
+
+    A target such as an area can also contain other entities. These are ignored,
+    but an entity that is named in the call must be a chore.
+    """
+    chores: dict[str, Chore] = call.hass.data[const.DOMAIN][const.SENSOR_PLATFORM]
+    named = call.data.get(CONF_ENTITY_ID, [])
+    if named == ENTITY_MATCH_ALL:
+        return list(chores.values())
+    if named == ENTITY_MATCH_NONE:
+        named = []
+    unknown = [
+        entity_id
+        for entity_id in named
+        if entity_id not in chores and not entity_id.startswith("group.")
+    ]
+    if unknown:
+        raise ServiceValidationError(f"Not a loaded chore: {', '.join(unknown)}")
+    entity_ids = await async_extract_entity_ids(call)
+    return [chore for entity_id, chore in chores.items() if entity_id in entity_ids]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up platform - register services, initialize data structure."""
 
     async def handle_add_date(call: ServiceCall) -> None:
         """Handle the add_date service call."""
-        entity_ids = call.data.get(CONF_ENTITY_ID, [])
-        chore_date = call.data.get(const.CONF_DATE)
-        for entity_id in entity_ids:
-            LOGGER.debug("called add_date %s from %s", chore_date, entity_id)
-            try:
-                entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-                await entity.add_date(chore_date)
-            except KeyError as err:
-                LOGGER.error(
-                    "Failed adding date %s to %s (%s)",
-                    chore_date,
-                    entity_id,
-                    err,
-                )
+        for chore in await _async_get_chores(call):
+            await chore.add_date(call.data[const.CONF_DATE])
 
     async def handle_remove_date(call: ServiceCall) -> None:
         """Handle the remove_date service call."""
-        entity_ids = call.data.get(CONF_ENTITY_ID, [])
-        chore_date = call.data.get(const.CONF_DATE, None)
-        for entity_id in entity_ids:
-            LOGGER.debug("called remove_date %s from %s", chore_date, entity_id)
-            try:
-                entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-                await entity.remove_date(chore_date)
-            except KeyError as err:
-                LOGGER.error(
-                    "Failed removing date %s from %s (%s)",
-                    chore_date,
-                    entity_id,
-                    err,
-                )
+        for chore in await _async_get_chores(call):
+            await chore.remove_date(call.data.get(const.CONF_DATE))
 
     async def handle_offset_date(call: ServiceCall) -> None:
         """Handle the offset_date service call."""
-        entity_ids = call.data.get(CONF_ENTITY_ID, [])
-        offset = call.data.get(const.CONF_OFFSET)
-        chore_date = call.data.get(const.CONF_DATE, None)
-        for entity_id in entity_ids:
-            LOGGER.debug(
-                "called offset_date %s by %d days for %s",
-                chore_date,
-                offset,
-                entity_id,
+        for chore in await _async_get_chores(call):
+            await chore.offset_date(
+                call.data[const.CONF_OFFSET], call.data.get(const.CONF_DATE)
             )
-            try:
-                entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-                await entity.offset_date(offset, chore_date)
-            except (TypeError, KeyError) as err:
-                LOGGER.error("Failed offsetting date for %s - %s", entity_id, err)
-                break
 
     async def handle_update_state(call: ServiceCall) -> None:
         """Handle the update_state service call."""
-        entity_ids = call.data.get(CONF_ENTITY_ID, [])
-        for entity_id in entity_ids:
-            LOGGER.debug("called update_state for %s", entity_id)
-            try:
-                entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-                await entity.async_refresh()
-            except KeyError as err:
-                LOGGER.error("Failed updating state for %s - %s", entity_id, err)
+        for chore in await _async_get_chores(call):
+            await chore.async_refresh()
 
     async def handle_complete_chore(call: ServiceCall) -> None:
         """Handle the complete_chore service call."""
-        entity_ids = call.data.get(CONF_ENTITY_ID, [])
         last_completed = call.data.get(const.ATTR_LAST_COMPLETED, helpers.now())
-        for entity_id in entity_ids:
-            LOGGER.debug("called complete for %s", entity_id)
-            try:
-                entity = hass.data[const.DOMAIN][const.SENSOR_PLATFORM][entity_id]
-                await entity.complete(dt_util.as_local(last_completed))
-            except KeyError as err:
-                LOGGER.error(
-                    "Failed setting last completed for %s - %s", entity_id, err
-                )
+        for chore in await _async_get_chores(call):
+            await chore.complete(dt_util.as_local(last_completed))
 
     hass.data.setdefault(const.DOMAIN, {})
     hass.data[const.DOMAIN].setdefault(const.SENSOR_PLATFORM, {})
@@ -192,4 +154,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Unload a config entry - required for the entry to be reloadable."""
-    return await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS):
+        return False
+    async_move_calendar(hass, config_entry)
+    return True

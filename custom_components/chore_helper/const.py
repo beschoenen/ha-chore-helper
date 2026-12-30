@@ -11,6 +11,7 @@ CALENDAR_NAME = "Chores"
 SENSOR_PLATFORM = "sensor"
 CALENDAR_PLATFORM = "calendar"
 CALENDAR_OWNER = "calendar_owner"
+CALENDAR_ADDERS = "calendar_adders"
 CONFIG_VERSION = 6
 
 ATTR_NEXT_DATE = "next_due_date"
