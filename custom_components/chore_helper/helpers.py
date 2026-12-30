@@ -49,11 +49,18 @@ def dates_to_texts(dates: list[date]) -> list[str]:
     return converted
 
 
+def month_and_day(value: str) -> tuple[int, int]:
+    """Convert month/day to numbers. February 29 is a valid date."""
+    parsed = datetime.strptime(f"2000/{value}", "%Y/%m/%d")
+    return parsed.month, parsed.day
+
+
 def month_day_text(value: Any) -> str:
     """Validate format month/day."""
     if value is None or value == "":
         return ""
     try:
-        return datetime.strptime(value, "%m/%d").date().strftime("%m/%d")
+        month, day = month_and_day(value)
     except ValueError as error:
         raise vol.Invalid(f"Invalid date: {value}") from error
+    return f"{month:02}/{day:02}"
