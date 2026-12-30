@@ -19,7 +19,6 @@ from .const import LOGGER
 
 
 SCAN_INTERVAL = timedelta(seconds=10)
-THROTTLE_INTERVAL = timedelta(seconds=60)
 
 
 async def async_setup_entry(
@@ -44,7 +43,7 @@ async def async_setup_entry(
         "blank": BlankChore,
     }
     if frequency in _frequency_function:
-        async_add_devices([_frequency_function[frequency](config_entry)], True)
+        async_add_devices([_frequency_function[frequency](config_entry)])
     else:
         LOGGER.error("(%s) Unknown frequency %s", name, frequency)
         raise ValueError

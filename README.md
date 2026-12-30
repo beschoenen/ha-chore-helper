@@ -109,7 +109,7 @@ This service can be called to mark a chore as completed. It will automatically s
 
 ### chore_helper.add_date
 
-This service can be called to add a due date to a chore manually. This is useful for custom chores that don't have any due dates scheduled automatically.
+This service can be called to add a due date to a chore manually. This is useful for custom chores that don't have any due dates scheduled automatically. An added date stays due until the chore is completed on or after that date.
 
 | Service Data Attribute | Optional | Description                                                |
 | ---------------------- | -------- | ---------------------------------------------------------- |
@@ -137,7 +137,7 @@ This service can be called to remove a chore date (e.g. skip a chore). This remo
 
 ### chore_helper.update_state
 
-This service can be called to update the state of a chore. This is mainly useful for custom chores that don't automatically update themselves.
+This service can be called to update the state of a chore. This is mainly useful for chores with the manual update option. These chores keep their next due date until you call a service, but the number of days still changes each day.
 
 ## Contributions are welcome!
 
