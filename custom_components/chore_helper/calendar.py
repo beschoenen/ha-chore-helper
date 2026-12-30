@@ -184,4 +184,5 @@ def _event(chore: Chore, due_date: date) -> CalendarEvent:
         summary=chore.name or "Unknown",
         start=due_date,
         end=due_date + timedelta(days=1),
+        description=chore.notes,
     )

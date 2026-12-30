@@ -216,7 +216,13 @@ async def test_monthly_from_the_form_without_an_order(hass: HomeAssistant) -> No
     flow = hass.config_entries.flow
     result = await flow.async_init(const.DOMAIN, context={"source": SOURCE_USER})
     result = await flow.async_configure(
-        result["flow_id"], {"name": "Monthly", "frequency": "every-n-months"}
+        result["flow_id"],
+        {
+            "name": "Monthly",
+            "frequency": "every-n-months",
+            "display": {},
+            "advanced": {},
+        },
     )
     result = await flow.async_configure(
         result["flow_id"],
@@ -225,6 +231,8 @@ async def test_monthly_from_the_form_without_an_order(hass: HomeAssistant) -> No
             "day_of_month": 5,
             "weekday_order_number": "0",
             "start_date": "2026-01-01",
+            "month_options": {},
+            "season": {},
         },
     )
     await hass.async_block_till_done()
@@ -238,10 +246,11 @@ async def test_weekly_form_accepts_an_older_entry(hass: HomeAssistant) -> None:
     options = hass.config_entries.options
     result = await options.async_init(entry.entry_id)
     result = await options.async_configure(
-        result["flow_id"], {"frequency": "every-n-weeks"}
+        result["flow_id"],
+        {"frequency": "every-n-weeks", "display": {}, "advanced": {}},
     )
     assert "first_week" not in result["data_schema"].schema
     result = await options.async_configure(
-        result["flow_id"], {"period": 2, "start_date": "2026-01-01"}
+        result["flow_id"], {"period": 2, "start_date": "2026-01-01", "season": {}}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY

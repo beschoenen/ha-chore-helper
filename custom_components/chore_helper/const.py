@@ -22,10 +22,12 @@ ATTR_OVERDUE_DAYS = "overdue_days"
 ATTR_OFFSET_DATES = "offset_dates"
 ATTR_ADD_DATES = "add_dates"
 ATTR_REMOVE_DATES = "remove_dates"
+ATTR_NOTES = "notes"
 
 CONF_FORECAST_DATES = "forecast_dates"
 CONF_SHOW_OVERDUE_TODAY = "show_overdue_today"
 CONF_FREQUENCY = "frequency"
+CONF_NOTES = "notes"
 CONF_MANUAL = "manual_update"
 CONF_ICON_NORMAL = "icon_normal"
 CONF_ICON_TODAY = "icon_today"
@@ -44,6 +46,11 @@ CONF_PERIOD = "period"
 CONF_START_DATE = "start_date"
 CONF_DATE_FORMAT = "date_format"
 
+SECTION_ADVANCED = "advanced"
+SECTION_DISPLAY = "display"
+SECTION_MONTH = "month_options"
+SECTION_SEASON = "season"
+
 DEFAULT_FIRST_MONTH = "jan"
 DEFAULT_LAST_MONTH = "dec"
 DEFAULT_FREQUENCY = "every-n-days"
@@ -57,15 +64,17 @@ DEFAULT_ICON_TOMORROW = "mdi:bell-outline"
 DEFAULT_ICON_OVERDUE = "mdi:bell-alert"
 
 FREQUENCY_OPTIONS = [
-    selector.SelectOptionDict(value="every-n-days", label="Every [x] days"),
-    selector.SelectOptionDict(value="every-n-weeks", label="Every [x] weeks"),
-    selector.SelectOptionDict(value="every-n-months", label="Every [x] months"),
-    selector.SelectOptionDict(value="every-n-years", label="Every [x] years"),
-    selector.SelectOptionDict(value="after-n-days", label="After [x] days"),
-    selector.SelectOptionDict(value="after-n-weeks", label="After [x] weeks"),
-    selector.SelectOptionDict(value="after-n-months", label="After [x] months"),
-    selector.SelectOptionDict(value="after-n-years", label="After [x] years"),
-    selector.SelectOptionDict(value="blank", label="Manual"),
+    selector.SelectOptionDict(value="every-n-days", label="Every x days"),
+    selector.SelectOptionDict(value="every-n-weeks", label="Every x weeks"),
+    selector.SelectOptionDict(value="every-n-months", label="Every x months"),
+    selector.SelectOptionDict(value="every-n-years", label="Every x years"),
+    selector.SelectOptionDict(value="after-n-days", label="x days after completion"),
+    selector.SelectOptionDict(value="after-n-weeks", label="x weeks after completion"),
+    selector.SelectOptionDict(
+        value="after-n-months", label="x months after completion"
+    ),
+    selector.SelectOptionDict(value="after-n-years", label="x years after completion"),
+    selector.SelectOptionDict(value="blank", label="No schedule"),
 ]
 
 DAILY_FREQUENCY = ["every-n-days", "after-n-days"]
