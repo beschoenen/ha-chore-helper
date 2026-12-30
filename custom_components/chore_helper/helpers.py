@@ -23,10 +23,10 @@ def to_date(day: Any) -> date:
     """
     if day is None:
         raise ValueError
+    if isinstance(day, datetime):  # Also an instance of date
+        return day.date()
     if isinstance(day, date):
         return day
-    if isinstance(day, datetime):
-        return day.date()
     return date.fromisoformat(day)
 
 

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
-from collections.abc import Generator
-from dateutil.relativedelta import relativedelta
+from collections.abc import Generator, Iterable
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
@@ -16,6 +15,16 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import const, helpers
 from .const import LOGGER
+
+
+def _split(dates: str | None) -> list[str]:
+    """Split a state attribute into its dates."""
+    return dates.split() if dates else []
+
+
+def _join(dates: Iterable[str]) -> str | None:
+    """Join dates to a state attribute, None if there are no dates."""
+    return " ".join(sorted(dates)) or None
 
 
 class Chore(RestoreEntity):
@@ -35,6 +44,7 @@ class Chore(RestoreEntity):
         "_icon_tomorrow",
         "_icon_overdue",
         "_last_month",
+        "_last_polled",
         "_last_updated",
         "_manual",
         "_next_due_date",
@@ -84,6 +94,7 @@ class Chore(RestoreEntity):
         )
         self._due_dates: list[date] = []
         self._next_due_date: date | None = None
+        self._last_polled: date | None = None
         self._last_updated: datetime | None = None
         self.last_completed: datetime | None = None
         self._days: int | None = None
@@ -108,9 +119,7 @@ class Chore(RestoreEntity):
 
         # Restore stored state
         if (state := await self.async_get_last_state()) is not None:
-            self._last_updated = None  # Unblock update - after options change
             self._attr_state = state.state
-            self._days = state.attributes.get(const.ATTR_DAYS, None)
             next_due_date = (
                 helpers.parse_datetime(state.attributes[const.ATTR_NEXT_DATE])
                 if const.ATTR_NEXT_DATE in state.attributes
@@ -126,15 +135,18 @@ class Chore(RestoreEntity):
             )
             self._overdue = state.attributes.get(const.ATTR_OVERDUE, False)
             self._overdue_days = state.attributes.get(const.ATTR_OVERDUE_DAYS, None)
-            self._offset_dates = state.attributes.get(const.ATTR_OFFSET_DATES, None)
-            self._add_dates = state.attributes.get(const.ATTR_ADD_DATES, None)
-            self._remove_dates = state.attributes.get(const.ATTR_REMOVE_DATES, None)
+            self._offset_dates = state.attributes.get(const.ATTR_OFFSET_DATES) or None
+            self._add_dates = state.attributes.get(const.ATTR_ADD_DATES) or None
+            self._remove_dates = state.attributes.get(const.ATTR_REMOVE_DATES) or None
 
         # Add to the shared chore calendar
         if not self.hidden:
             self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].add_entity(
                 self.entity_id
             )
+
+        # The first update needs the restored state, so it cannot run earlier.
+        await self.async_update()
 
     async def async_will_remove_from_hass(self) -> None:
         """When sensor is removed from HA, remove it from the calendar."""
@@ -244,26 +256,8 @@ class Chore(RestoreEntity):
         raise NotImplementedError
 
     async def _async_ready_for_update(self) -> bool:
-        """Check if the entity is ready for the update.
-
-        Skip the update if the sensor was updated today
-        Except for the sensors with with next date today and after the expiration time
-        """
-        current_date_time = helpers.now()
-        today = current_date_time.date()
-        try:
-            ready_for_update = bool(self._last_updated.date() != today)  # type: ignore
-        except AttributeError:
-            return True
-        try:
-            if self._next_due_date == today and (
-                isinstance(self.last_completed, datetime)
-                and self.last_completed.date() == today
-            ):
-                return True
-        except (AttributeError, TypeError):
-            pass
-        return ready_for_update
+        """Check if the entity is ready for the daily update."""
+        return self._last_polled != helpers.now().date()
 
     def date_inside(self, dat: date) -> bool:
         """Check if the date is inside first and last date."""
@@ -297,67 +291,94 @@ class Chore(RestoreEntity):
 
     def chore_schedule(self) -> Generator[date]:
         """Get dates within configured date range."""
+        removed = set(_split(self._remove_dates))
+        yield from self._scheduled_dates(removed)
+        for add_date in _split(self._add_dates):
+            if add_date not in removed:
+                yield date.fromisoformat(add_date)
+
+    def _scheduled_dates(self, removed: set[str]) -> Generator[date]:
+        """Get the dates of the schedule, with the offsets applied."""
+        offsets = self._offsets()
+        last_completed = self.last_completed.date() if self.last_completed else None
         start_date: date = self._calculate_start_date()
-        for _ in range(int(self._forecast_dates) + 1):
+        remaining = int(self._forecast_dates) + 1
+        # A removed date or a move to the first month also takes an attempt.
+        # The limit ends the search if no date is ever inside the range.
+        for _ in range(2 * remaining + len(removed) + 10):
             try:
                 next_due_date = self._find_candidate_date(start_date)
-            except (TypeError, ValueError):
-                break
+            except (TypeError, ValueError) as error:
+                LOGGER.warning("(%s) Cannot find a due date: %s", self.name, error)
+                return
             if next_due_date is None:
-                break
+                return
             if (new_date := self.move_to_range(next_due_date)) != next_due_date:
                 start_date = new_date
-            else:
-                should_remove = False
-                if self._remove_dates is not None:
-                    for remove_date in self._remove_dates.split(" "):
-                        if remove_date == (next_due_date.strftime("%Y-%m-%d")):
-                            should_remove = True
-                            break
-                if not should_remove:
-                    offset = None
-                    if self._offset_dates is not None:
-                        offset_compare = next_due_date.strftime("%Y-%m-%d")
-                        for offset_date in self._offset_dates.split(" "):
-                            if offset_date.startswith(offset_compare):
-                                offset = int(offset_date.split(":")[1])
-                                break
-                    yield (
-                        next_due_date
-                        if offset is None
-                        else next_due_date + relativedelta(days=offset)
-                    )
-                start_date = next_due_date + relativedelta(
-                    days=1
-                )  # look from the next day
-        if self._add_dates is not None:
-            for add_date_str in self._add_dates.split(" "):
-                yield datetime.strptime(add_date_str, "%Y-%m-%d").date()
-        return
+                continue
+            start_date = next_due_date + timedelta(days=1)
+            if next_due_date.isoformat() in removed:
+                continue
+            due_date = next_due_date + timedelta(
+                days=offsets.get(next_due_date.isoformat(), 0)
+            )
+            if last_completed is not None and due_date <= last_completed:
+                continue
+            yield due_date
+            remaining -= 1
+            if remaining == 0:
+                return
+
+    def _offsets(self) -> dict[str, int]:
+        """Get the offset in days for each scheduled date that is moved."""
+        return {
+            scheduled: int(offset)
+            for scheduled, offset in (
+                item.split(":") for item in _split(self._offset_dates)
+            )
+        }
+
+    def _scheduled_date(self, due_date: date) -> date:
+        """Get the date in the schedule that is moved to this due date."""
+        offsets = self._offsets()
+        if due_date.isoformat() not in offsets:
+            for scheduled, offset in offsets.items():
+                if date.fromisoformat(scheduled) + timedelta(days=offset) == due_date:
+                    return date.fromisoformat(scheduled)
+        return due_date
 
     async def _async_load_due_dates(self) -> None:
         """Fill the chore dates list."""
-        self._due_dates.clear()
-        for chore_date in self.chore_schedule():
-            self._due_dates.append(chore_date)
-        self._due_dates.sort()
+        self._due_dates = sorted(set(self.chore_schedule()))
+
+    async def async_refresh(self) -> None:
+        """Calculate the due dates again and write the state."""
+        await self._async_load_due_dates()
+        self.update_state()
+        self.async_write_ha_state()
+
+    async def complete(self, last_completed: datetime) -> None:
+        """Mark the chore as completed."""
+        self.last_completed = last_completed
+        # An added date stays due until a completion on or after that date. A date
+        # that is added later on the day of the completion is a new due date.
+        completed = last_completed.date().isoformat()
+        self._add_dates = _join(d for d in _split(self._add_dates) if d > completed)
+        await self.async_refresh()
 
     async def add_date(self, chore_date: date) -> None:
         """Add date to due dates."""
-        add_dates = self._add_dates.split(" ") if self._add_dates else []
-        date_str = chore_date.strftime("%Y-%m-%d")
+        add_dates = _split(self._add_dates)
+        date_str = chore_date.isoformat()
         if date_str not in add_dates:
-            add_dates.append(date_str)
-            add_dates.sort()
-            self._add_dates = " ".join(add_dates)
+            self._add_dates = _join([*add_dates, date_str])
         else:
             LOGGER.warning(
                 "%s was already added to %s",
                 chore_date,
                 self.name,
             )
-        self.update_state()
-        self.async_write_ha_state()
+        await self.async_refresh()
 
     async def remove_date(self, chore_date: date | None = None) -> None:
         """Remove date from chore dates."""
@@ -366,61 +387,49 @@ class Chore(RestoreEntity):
         if chore_date is None:
             LOGGER.warning("No date to remove from %s", self.name)
             return
-        remove_dates = self._remove_dates.split(" ") if self._remove_dates else []
-        date_str = chore_date.strftime("%Y-%m-%d")
+        chore_date = self._scheduled_date(chore_date)
+        remove_dates = _split(self._remove_dates)
+        date_str = chore_date.isoformat()
         if date_str not in remove_dates:
-            remove_dates.append(date_str)
-            remove_dates.sort()
-            self._remove_dates = " ".join(remove_dates)
+            self._remove_dates = _join([*remove_dates, date_str])
         else:
             LOGGER.warning(
                 "%s was already removed from %s",
                 chore_date,
                 self.name,
             )
-        self.update_state()
-        self.async_write_ha_state()
+        self._add_dates = _join(d for d in _split(self._add_dates) if d != date_str)
+        await self.async_refresh()
 
     async def offset_date(self, offset: int, chore_date: date | None = None) -> None:
-        """Offset date in chore dates."""
+        """Offset date in chore dates.
+
+        Without a date, the offset moves the next due date from where it is now.
+        """
+        relative = chore_date is None
         if chore_date is None:
             chore_date = self.next_due_date
         if chore_date is None:
             LOGGER.warning("No date to offset from %s", self.name)
             return
-        offset_dates = (
-            [
-                x
-                for x in self._offset_dates.split(" ")
-                if not x.startswith(chore_date.strftime("%Y-%m-%d"))
-            ]
-            if self._offset_dates is not None
-            else []
-        )
-        date_str = chore_date.strftime("%Y-%m-%d")
-        offset_dates.append(f"{date_str}:{offset}")
-        offset_dates.sort()
-        self._offset_dates = " ".join(offset_dates)
-        self.update_state()
-        self.async_write_ha_state()
+        date_str = chore_date.isoformat()
+        add_dates = _split(self._add_dates)
+        if date_str in add_dates:
+            add_dates.remove(date_str)
+            moved = (chore_date + timedelta(days=offset)).isoformat()
+            self._add_dates = _join([*add_dates, moved])
+        else:
+            offsets = self._offsets()
+            scheduled = self._scheduled_date(chore_date)
+            if relative or scheduled != chore_date:
+                offset += (chore_date - scheduled).days
+            offsets[scheduled.isoformat()] = offset
+            self._offset_dates = _join(f"{d}:{days}" for d, days in offsets.items())
+        await self.async_refresh()
 
-    def get_next_due_date(self, start_date: date, ignore_today=False) -> date | None:
-        """Get next date from self._due_dates."""
-        current_date_time = helpers.now()
-        for d in self._due_dates:  # pylint: disable=invalid-name
-            if d < start_date:
-                continue
-            if not ignore_today and d == current_date_time.date():
-                expiration = time(23, 59, 59)
-
-                if current_date_time.time() > expiration or (
-                    self.last_completed is not None
-                    and self.last_completed.date() == current_date_time.date()
-                    and current_date_time.time() >= self.last_completed.time()
-                ):
-                    continue
-            return d
-        return None
+    def get_next_due_date(self, start_date: date) -> date | None:
+        """Get the first due date on or after the start date."""
+        return next((d for d in self._due_dates if d >= start_date), None)
 
     async def async_update(self) -> None:
         """Get the latest data and updates the states."""
@@ -428,6 +437,7 @@ class Chore(RestoreEntity):
             return
 
         LOGGER.debug("(%s) Calling update", self._attr_name)
+        self._last_polled = helpers.now().date()
         await self._async_load_due_dates()
         LOGGER.debug(
             "(%s) Dates loaded, firing a chore_helper_loaded event",
@@ -438,15 +448,30 @@ class Chore(RestoreEntity):
             "due_dates": helpers.dates_to_texts(self._due_dates),
         }
         self.hass.bus.async_fire("chore_helper_loaded", event_data)
-        if not self._manual:
+        if self._manual:
+            # Keep the due date that the update_state service selected.
+            self._update_days()
+        else:
             self.update_state()
 
     def update_state(self) -> None:
         """Pick the first event from chore dates, update attributes."""
         LOGGER.debug("(%s) Looking for next chore date", self._attr_name)
+        self._next_due_date = self._due_dates[0] if self._due_dates else None
+        self._update_days()
+
+        start_date = self._calculate_start_date().isoformat()
+        self._remove_dates = _join(
+            d for d in _split(self._remove_dates) if d >= start_date
+        )
+        self._offset_dates = _join(
+            d for d in _split(self._offset_dates) if d.split(":")[0] >= start_date
+        )
+
+    def _update_days(self) -> None:
+        """Count the days to the next due date and update the attributes."""
         self._last_updated = helpers.now()
         today = self._last_updated.date()
-        self._next_due_date = self.get_next_due_date(self._calculate_start_date())
         if self._next_due_date is not None:
             LOGGER.debug(
                 "(%s) next_due_date (%s), today (%s)",
@@ -479,33 +504,6 @@ class Chore(RestoreEntity):
             self._overdue = False
             self._overdue_days = None
 
-        start_date = self._calculate_start_date()
-        if self._add_dates is not None:
-            self._add_dates = " ".join(
-                [
-                    x
-                    for x in self._add_dates.split(" ")
-                    if datetime.strptime(x, "%Y-%m-%d").date() >= start_date
-                ]
-            )
-        if self._remove_dates is not None:
-            self._remove_dates = " ".join(
-                [
-                    x
-                    for x in self._remove_dates.split(" ")
-                    if datetime.strptime(x, "%Y-%m-%d").date() >= start_date
-                ]
-            )
-        if self._offset_dates is not None:
-            self._offset_dates = " ".join(
-                [
-                    x
-                    for x in self._offset_dates.split(" ")
-                    if datetime.strptime(x.split(":")[0], "%Y-%m-%d").date()
-                    >= start_date
-                ]
-            )
-
     def calculate_day1(self, day1: date, schedule_start_date: date) -> date:
         """Calculate day1."""
         start_date = self._calculate_start_date()
@@ -513,46 +511,31 @@ class Chore(RestoreEntity):
             day1 = start_date
         if schedule_start_date > day1:
             day1 = schedule_start_date
-        today = helpers.now().date()
-        if (
-            day1 == today
-            and self.last_completed is not None
-            and self.last_completed.date() == today
-        ):
-            day1 = day1 + relativedelta(days=1)
         return day1
 
     def _calculate_start_date(self) -> date:
-        """Calculate start date based on the last completed date."""
+        """Calculate the first day that can have a due date.
 
-        start_date = (
-            self._start_date
-            if self._start_date is not None
-            else date(helpers.now().date().year - 1, 1, 1)
-        )
-
+        A completion covers its own day, so the next due date is after that day.
+        """
+        start_date = self._configured_start_date()
         if self.last_completed is not None:
-            last_completed = self.last_completed.date()
-
-            if last_completed > start_date:
-                start_date = last_completed
-            elif last_completed == start_date:
-                start_date += timedelta(days=1)
-
+            start_date = max(start_date, self.last_completed.date() + timedelta(days=1))
         return self.move_to_range(start_date)
+
+    def _configured_start_date(self) -> date:
+        """Get the start date from the options."""
+        if self._start_date is not None:
+            return self._start_date
+        return date(helpers.now().year - 1, 1, 1)
 
     def _calculate_schedule_start_date(self) -> date:
         """Calculate start date for scheduling offsets."""
-
-        after = self._frequency[:6] == "after-"
-        start_date = self._start_date
-
-        if after and self.last_completed is not None:
-            earliest_date = self._add_period_offset(self.last_completed.date())
-
-            if earliest_date > start_date:
-                start_date = earliest_date
-
+        start_date = self._configured_start_date()
+        if self._frequency.startswith("after-") and self.last_completed is not None:
+            start_date = max(
+                start_date, self._add_period_offset(self.last_completed.date())
+            )
         return start_date
 
     def _add_period_offset(self, start_date: date) -> date:

@@ -121,7 +121,7 @@ class EntitiesCalendarData:
             ):
                 continue
             chore = hass.data[DOMAIN][SENSOR_PLATFORM][entity]
-            start = chore.get_next_due_date(start_date, True)
+            start = chore.get_next_due_date(start_date)
             today = helpers.now().date()
             while start is not None and start_date <= start <= end_date:
                 if chore.show_overdue_today and (start < today):
@@ -138,7 +138,7 @@ class EntitiesCalendarData:
                     end=end,
                 )
                 events.append(event)
-                start = chore.get_next_due_date(start + timedelta(days=1), True)
+                start = chore.get_next_due_date(start + timedelta(days=1))
         return events
 
     @Throttle(MIN_TIME_BETWEEN_UPDATES)

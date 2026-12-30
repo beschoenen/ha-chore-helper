@@ -14,7 +14,6 @@ CALENDAR_OWNER = "calendar_owner"
 CONFIG_VERSION = 6
 
 ATTR_NEXT_DATE = "next_due_date"
-ATTR_DAYS = "days"
 ATTR_LAST_COMPLETED = "last_completed"
 ATTR_LAST_UPDATED = "last_updated"
 ATTR_OVERDUE = "overdue"
