@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ import pytest
 
 from custom_components.chore_helper import const
 
+from .test_calendar import get_events
 from .test_reload import _setup_chore
 
 TRANSLATIONS = json.loads(
@@ -189,7 +191,6 @@ async def test_calendar_shows_the_notes(hass: HomeAssistant) -> None:
     """The notes are the description of the event."""
     today = dt_util.now().date().isoformat()
     await _setup_chore(hass, notes="Use the blue cloth", start_date=today)
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
     now = dt_util.now()
-    events = await calendar_data.async_get_events(hass, now, now)
-    assert [event.description for event in events] == ["Use the blue cloth"]
+    events = await get_events(hass, now, now + timedelta(hours=1))
+    assert [event["description"] for event in events] == ["Use the blue cloth"]

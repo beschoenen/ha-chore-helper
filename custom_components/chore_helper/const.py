@@ -7,11 +7,12 @@ from homeassistant.helpers import selector
 LOGGER: Logger = getLogger(__package__)
 
 DOMAIN = "chore_helper"
-CALENDAR_NAME = "Chores"
+SHARED_NAME = "Chores"
 SENSOR_PLATFORM = "sensor"
 CALENDAR_PLATFORM = "calendar"
-CALENDAR_OWNER = "calendar_owner"
-CALENDAR_ADDERS = "calendar_adders"
+TODO_PLATFORM = "todo"
+SHARED_ENTITIES = "shared_entities"
+SIGNAL_CHORES_UPDATED = f"{DOMAIN}_chores_updated"
 CONFIG_VERSION = 6
 
 ATTR_NEXT_DATE = "next_due_date"

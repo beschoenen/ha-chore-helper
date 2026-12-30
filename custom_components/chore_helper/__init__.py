@@ -17,11 +17,17 @@ from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
 from . import const, helpers
-from .calendar import EntitiesCalendarData, async_move_calendar
+from .calendar import ChoreCalendar
 from .chore import Chore
 from .const import LOGGER
+from .shared import SharedEntityOwner
+from .todo import ChoreTodoList
 
-PLATFORMS: list[str] = [const.SENSOR_PLATFORM, const.CALENDAR_PLATFORM]
+PLATFORMS: list[str] = [
+    const.SENSOR_PLATFORM,
+    const.CALENDAR_PLATFORM,
+    const.TODO_PLATFORM,
+]
 
 # This integration is configured through the UI only.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(const.DOMAIN)
@@ -106,10 +112,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.data.setdefault(const.DOMAIN, {})
     hass.data[const.DOMAIN].setdefault(const.SENSOR_PLATFORM, {})
-    # The calendar is shared by every chore, so it is created up front rather
-    # than lazily by whichever chore entity happens to be added first.
     hass.data[const.DOMAIN].setdefault(
-        const.CALENDAR_PLATFORM, EntitiesCalendarData(hass)
+        const.SHARED_ENTITIES,
+        {
+            platform: SharedEntityOwner(hass, platform, create)
+            for platform, create in (
+                (const.CALENDAR_PLATFORM, ChoreCalendar),
+                (const.TODO_PLATFORM, ChoreTodoList),
+            )
+        },
     )
     hass.services.async_register(
         const.DOMAIN,
@@ -156,5 +167,6 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     """Unload a config entry - required for the entry to be reloadable."""
     if not await hass.config_entries.async_unload_platforms(config_entry, PLATFORMS):
         return False
-    async_move_calendar(hass, config_entry)
+    for owner in hass.data[const.DOMAIN][const.SHARED_ENTITIES].values():
+        owner.async_remove_entry(config_entry)
     return True
