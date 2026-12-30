@@ -5,6 +5,9 @@ on:
     types:
       - "published"
 
+permissions:
+  contents: write
+
 env:
   RELEASE_VERSION: ""
 
