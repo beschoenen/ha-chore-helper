@@ -175,7 +175,7 @@ async def test_calendar_next_event_is_populated(hass: HomeAssistant) -> None:
     await _setup_chore(hass, title="First chore")
     calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
 
-    await calendar_data.async_update()
+    await calendar_data.async_update(no_throttle=True)
 
     assert calendar_data.event is not None
     assert calendar_data.event.summary == "First chore"

@@ -1,0 +1,19 @@
+{
+  "services": {
+    "add_date": {
+      "service": "mdi:calendar-plus"
+    },
+    "complete": {
+      "service": "mdi:check-circle-outline"
+    },
+    "offset_date": {
+      "service": "mdi:calendar-arrow-right"
+    },
+    "remove_date": {
+      "service": "mdi:calendar-remove"
+    },
+    "update_state": {
+      "service": "mdi:refresh"
+    }
+  }
+}
