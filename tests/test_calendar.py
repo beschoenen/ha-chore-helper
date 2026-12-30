@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 import homeassistant.util.dt as dt_util
@@ -25,6 +25,26 @@ def fixed_time(freezer: FrozenDateTimeFactory) -> None:
     freezer.move_to("2026-08-22 13:00:00+00:00")
 
 
+def _owner(hass: HomeAssistant) -> str | None:
+    """Return the config entry that owns the calendar."""
+    shared = hass.data[const.DOMAIN][const.SHARED_ENTITIES]
+    return shared[const.CALENDAR_PLATFORM].entry_id
+
+
+async def get_events(
+    hass: HomeAssistant, start: datetime, end: datetime
+) -> list[dict[str, str]]:
+    """Return the events that a calendar card shows."""
+    result = await hass.services.async_call(
+        "calendar",
+        "get_events",
+        {"entity_id": CALENDAR, "start_date_time": start, "end_date_time": end},
+        blocking=True,
+        return_response=True,
+    )
+    return result[CALENDAR]["events"]
+
+
 def _calendar_entity_ids(hass: HomeAssistant) -> list[str]:
     """Return the calendar entities currently in the state machine."""
     return [
@@ -36,13 +56,13 @@ def _calendar_entity_ids(hass: HomeAssistant) -> list[str]:
 
 async def test_single_calendar_for_multiple_chores(hass: HomeAssistant) -> None:
     """Every chore is its own entry, but they share exactly one calendar."""
-    _, first = await _setup_chore(hass, title="First chore")
-    _, second = await _setup_chore(hass, title="Second chore")
+    await _setup_chore(hass, title="First chore")
+    await _setup_chore(hass, title="Second chore")
 
     assert len(_calendar_entity_ids(hass)) == 1
-
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
-    assert sorted(calendar_data.entities) == sorted([first, second])
+    now = dt_util.now()
+    events = await get_events(hass, now, now + timedelta(days=60))
+    assert {event["summary"] for event in events} == {"First chore", "Second chore"}
 
 
 async def test_calendar_is_claimed_by_first_entry(hass: HomeAssistant) -> None:
@@ -50,7 +70,7 @@ async def test_calendar_is_claimed_by_first_entry(hass: HomeAssistant) -> None:
     first_entry, _ = await _setup_chore(hass, title="First chore")
     await _setup_chore(hass, title="Second chore")
 
-    assert hass.data[const.DOMAIN][const.CALENDAR_OWNER] == first_entry.entry_id
+    assert _owner(hass) == first_entry.entry_id
 
 
 async def test_calendar_survives_reload_of_owner(hass: HomeAssistant) -> None:
@@ -65,7 +85,7 @@ async def test_calendar_survives_reload_of_owner(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
     assert _calendar_entity_ids(hass) == [CALENDAR]
-    assert hass.data[const.DOMAIN][const.CALENDAR_OWNER] == second_entry.entry_id
+    assert _owner(hass) == second_entry.entry_id
 
 
 async def test_calendar_survives_removal_of_owner(hass: HomeAssistant) -> None:
@@ -147,38 +167,28 @@ async def test_overdue_chore_is_shown_today(
     state = await _poll_calendar(hass, freezer)
     assert state.state == "on"
 
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
     now = dt_util.now()
     for days_before in (0, 1, 30):
-        events = await calendar_data.async_get_events(
+        events = await get_events(
             hass, now - timedelta(days=days_before), now + timedelta(days=5)
         )
-        assert [event.start.isoformat() for event in events] == ["2026-08-22"]
+        assert [event["start"] for event in events] == ["2026-08-22"]
 
 
 async def test_calendar_reports_chore_events(hass: HomeAssistant) -> None:
     """The shared calendar must return events for the chores on it."""
     await _setup_chore(hass, title="First chore")
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
-
     start = dt_util.now()
-    events = await calendar_data.async_get_events(
-        hass, start, start + timedelta(days=60)
-    )
+    events = await get_events(hass, start, start + timedelta(days=60))
 
     assert events
-    assert any(event.summary == "First chore" for event in events)
+    assert any(event["summary"] == "First chore" for event in events)
 
 
 async def test_calendar_next_event_is_populated(hass: HomeAssistant) -> None:
     """The calendar's next event must be derived from the chore due dates."""
     await _setup_chore(hass, title="First chore")
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
-
-    await calendar_data.async_update(no_throttle=True)
-
-    assert calendar_data.event is not None
-    assert calendar_data.event.summary == "First chore"
+    assert hass.states.get(CALENDAR).attributes["message"] == "First chore"
 
 
 async def test_hidden_chore_is_not_on_the_calendar(hass: HomeAssistant) -> None:
@@ -186,5 +196,6 @@ async def test_hidden_chore_is_not_on_the_calendar(hass: HomeAssistant) -> None:
     _, hidden = await _setup_chore(hass, title="Hidden chore", **{ATTR_HIDDEN: True})
 
     assert hass.states.get(hidden) is not None
-    calendar_data = hass.data[const.DOMAIN][const.CALENDAR_PLATFORM]
-    assert hidden not in calendar_data.entities
+    now = dt_util.now()
+    assert await get_events(hass, now, now + timedelta(days=60)) == []
+    assert "message" not in hass.states.get(CALENDAR).attributes

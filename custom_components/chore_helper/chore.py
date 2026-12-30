@@ -11,6 +11,8 @@ from homeassistant.const import (
     ATTR_HIDDEN,
     CONF_NAME,
 )
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import const, helpers
@@ -115,7 +117,7 @@ class Chore(RestoreEntity):
             self._start_date = None
 
     async def async_added_to_hass(self) -> None:
-        """When sensor is added to HA, restore state and add it to calendar."""
+        """Restore the state when the sensor is added to HA."""
         await super().async_added_to_hass()
         self.hass.data[const.DOMAIN][const.SENSOR_PLATFORM][self.entity_id] = self
 
@@ -141,22 +143,20 @@ class Chore(RestoreEntity):
             self._add_dates = state.attributes.get(const.ATTR_ADD_DATES) or None
             self._remove_dates = state.attributes.get(const.ATTR_REMOVE_DATES) or None
 
-        # Add to the shared chore calendar
-        if not self.hidden:
-            self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].add_entity(
-                self.entity_id
-            )
-
         # The first update needs the restored state, so it cannot run earlier.
         await self.async_update()
+        self._async_notify_shared_entities()
 
     async def async_will_remove_from_hass(self) -> None:
-        """When sensor is removed from HA, remove it from the calendar."""
+        """Remove the chore when the sensor is removed from HA."""
         await super().async_will_remove_from_hass()
         del self.hass.data[const.DOMAIN][const.SENSOR_PLATFORM][self.entity_id]
-        self.hass.data[const.DOMAIN][const.CALENDAR_PLATFORM].remove_entity(
-            self.entity_id
-        )
+        self._async_notify_shared_entities()
+
+    @callback
+    def _async_notify_shared_entities(self) -> None:
+        """Let the calendar and the to-do list show the change."""
+        async_dispatcher_send(self.hass, const.SIGNAL_CHORES_UPDATED)
 
     @property
     def unique_id(self) -> str:
@@ -361,6 +361,7 @@ class Chore(RestoreEntity):
         await self._async_load_due_dates()
         self.update_state()
         self.async_write_ha_state()
+        self._async_notify_shared_entities()
 
     async def complete(self, last_completed: datetime) -> None:
         """Mark the chore as completed."""
@@ -458,6 +459,7 @@ class Chore(RestoreEntity):
             self._update_days()
         else:
             self.update_state()
+        self._async_notify_shared_entities()
 
     def update_state(self) -> None:
         """Pick the first event from chore dates, update attributes."""

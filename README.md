@@ -15,10 +15,11 @@ by Ben McClure.
 
 **This component will set up the following platforms.**
 
-| Platform   | Description                           |
-| ---------- | ------------------------------------- |
-| `sensor`   | Contains the state for a single chore |
-| `calendar` | A Chore calendar for easy tracking    |
+| Platform   | Description                                             |
+| ---------- | ------------------------------------------------------- |
+| `sensor`   | Contains the state for a single chore                   |
+| `calendar` | A calendar with the due dates of all chores             |
+| `todo`     | A to-do list with the chores that are due or overdue    |
 
 This helper is very loosely inspired by the way that the Tody app for Android works,
 except it is entirely managed within Home Assistant and benefits from the power of
@@ -67,6 +68,17 @@ All configuration is done in the UI.
 The Chore Helper component creates a calendar that you can add to your calendar view. This calendar will show all of your chores and their due dates. You can also use this calendar to create automations that trigger when a chore is due. For example, you could create an automation that sends you a notification when a chore is due.
 
 The calendar estimates future due dates beyond the next one, which are accurate for "every" tasks but will likely change for "after" tasks depending on when you complete prior chores, as you'll see in the next section.
+
+### To-do List
+
+The to-do list `todo.chores` contains the chores that are due today or overdue. Check a chore in the list to complete it. The state of the list is the number of these chores. Add the list to a dashboard with the standard to-do list card:
+
+```yaml
+type: todo-list
+entity: todo.chores
+```
+
+You can rename or disable the to-do list and the calendar in their entity settings.
 
 ### Every vs After
 
