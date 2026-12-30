@@ -2,38 +2,56 @@
 
 from __future__ import annotations
 
-# import uuid
 from collections.abc import Mapping
 from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.const import ATTR_HIDDEN, CONF_NAME
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 from homeassistant.helpers.schema_config_entry_flow import (
+    SchemaCommonFlowHandler,
     SchemaConfigFlowHandler,
     SchemaFlowError,
     SchemaFlowFormStep,
     SchemaFlowMenuStep,
-    SchemaOptionsFlowHandler,
 )
 
 from . import const, helpers
 
 
-async def _validate_config(
-    _: SchemaConfigFlowHandler | SchemaOptionsFlowHandler, data: Any
-) -> Any:
-    """Validate config."""
-    if const.CONF_DAY_OF_MONTH in data and data[const.CONF_DAY_OF_MONTH] < 1:
+SECTION_FIELDS = {
+    const.SECTION_DISPLAY: (
+        const.CONF_ICON_NORMAL,
+        const.CONF_ICON_TOMORROW,
+        const.CONF_ICON_TODAY,
+        const.CONF_ICON_OVERDUE,
+        ATTR_HIDDEN,
+        const.CONF_SHOW_OVERDUE_TODAY,
+    ),
+    const.SECTION_ADVANCED: (const.CONF_FORECAST_DATES, const.CONF_MANUAL),
+    const.SECTION_MONTH: (const.CONF_FORCE_WEEK_NUMBERS, const.CONF_DUE_DATE_OFFSET),
+    const.SECTION_SEASON: (const.CONF_FIRST_MONTH, const.CONF_LAST_MONTH),
+}
+
+
+async def _validate_general(
+    handler: SchemaCommonFlowHandler, data: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate the first step."""
+    return _flatten_sections(handler, data)
+
+
+async def _validate_detail(
+    handler: SchemaCommonFlowHandler, data: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate the second step."""
+    if data.get(const.CONF_DAY_OF_MONTH, 1) < 1:
         data[const.CONF_DAY_OF_MONTH] = None
 
     if const.CONF_DATE in data:
-        if (
-            data[const.CONF_DATE] == "0"
-            or data[const.CONF_DATE] == "0/0"
-            or data[const.CONF_DATE] == ""
-        ):
+        if data[const.CONF_DATE] in ("", "0", "0/0"):
             data[const.CONF_DATE] = None
         else:
             try:
@@ -41,15 +59,28 @@ async def _validate_config(
             except vol.Invalid as exc:
                 raise SchemaFlowError("month_day") from exc
 
-    if (
-        const.CONF_WEEKDAY_ORDER_NUMBER in data
-        and int(data[const.CONF_WEEKDAY_ORDER_NUMBER]) == 0
-    ):
-        data[const.CONF_WEEKDAY_ORDER_NUMBER] = None
+    # The option "None"
+    for key in (const.CONF_WEEKDAY_ORDER_NUMBER, const.CONF_CHORE_DAY):
+        if data.get(key) == "0":
+            data[key] = None
+    return _flatten_sections(handler, data)
 
-    if const.CONF_CHORE_DAY in data and data[const.CONF_CHORE_DAY] == "0":
-        data[const.CONF_CHORE_DAY] = None
-    return data
+
+def _flatten_sections(
+    handler: SchemaCommonFlowHandler, data: dict[str, Any]
+) -> dict[str, Any]:
+    """Store the fields of a section next to the other options.
+
+    The base class removes the value of an emptied field, but not in a section.
+    """
+    result = {key: value for key, value in data.items() if key not in SECTION_FIELDS}
+    for name, fields in SECTION_FIELDS.items():
+        if name in data:
+            for field in fields:
+                if field not in data[name]:
+                    handler.options.pop(field, None)
+            result.update(data[name])
+    return result
 
 
 def required(
@@ -78,189 +109,201 @@ def optional(
     return vol.Optional(key, description={"suggested_value": suggested_value})
 
 
-def general_schema_definition(
-    handler: SchemaConfigFlowHandler | SchemaOptionsFlowHandler,
-) -> Mapping[str, Any]:
-    """Create general schema."""
-    schema = {
+def _section(fields: dict[vol.Marker, Any]) -> section:
+    """Return a section that is closed until the user opens it."""
+    return section(vol.Schema(fields), {"collapsed": True})
+
+
+def _general_schema(options: dict[str, Any]) -> dict[vol.Marker, Any]:
+    """Create the fields of the first step."""
+    return {
         required(
-            const.CONF_FREQUENCY, handler.options, const.DEFAULT_FREQUENCY
+            const.CONF_FREQUENCY, options, const.DEFAULT_FREQUENCY
         ): selector.SelectSelector(
-            selector.SelectSelectorConfig(options=const.FREQUENCY_OPTIONS)
-        ),
-        optional(
-            const.CONF_ICON_NORMAL, handler.options, const.DEFAULT_ICON_NORMAL
-        ): selector.IconSelector(),
-        optional(
-            const.CONF_ICON_TOMORROW, handler.options, const.DEFAULT_ICON_TOMORROW
-        ): selector.IconSelector(),
-        optional(
-            const.CONF_ICON_TODAY, handler.options, const.DEFAULT_ICON_TODAY
-        ): selector.IconSelector(),
-        optional(
-            const.CONF_ICON_OVERDUE, handler.options, const.DEFAULT_ICON_OVERDUE
-        ): selector.IconSelector(),
-        optional(
-            const.CONF_FORECAST_DATES, handler.options, const.DEFAULT_FORECAST_DATES
-        ): selector.NumberSelector(
-            selector.NumberSelectorConfig(
-                min=0,
-                max=100,
-                mode=selector.NumberSelectorMode.BOX,
-                step=1,
+            selector.SelectSelectorConfig(
+                options=const.FREQUENCY_OPTIONS,
+                mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
-        optional(ATTR_HIDDEN, handler.options, False): bool,
-        optional(const.CONF_MANUAL, handler.options, False): bool,
-        optional(
-            const.CONF_SHOW_OVERDUE_TODAY,
-            handler.options,
-            const.DEFAULT_SHOW_OVERDUE_TODAY,
-        ): bool,
-    }
-
-    return schema
-
-
-async def general_config_schema(
-    handler: SchemaConfigFlowHandler | SchemaOptionsFlowHandler,
-) -> vol.Schema:
-    """Generate config schema."""
-    schema_obj = {required(CONF_NAME, handler.options): selector.TextSelector()}
-    schema_obj.update(general_schema_definition(handler))
-    return vol.Schema(schema_obj)
-
-
-async def general_options_schema(
-    handler: SchemaConfigFlowHandler | SchemaOptionsFlowHandler,
-) -> vol.Schema:
-    """Generate options schema."""
-    return vol.Schema(general_schema_definition(handler))
-
-
-async def detail_config_schema(
-    handler: SchemaConfigFlowHandler | SchemaOptionsFlowHandler,
-) -> vol.Schema:
-    """Generate options schema."""
-    options_schema: dict[vol.Optional | vol.Required, Any] = {}
-    frequency = handler.options[const.CONF_FREQUENCY]
-
-    if frequency not in const.BLANK_FREQUENCY:
-        if frequency in (
-            const.DAILY_FREQUENCY
-            + const.WEEKLY_FREQUENCY
-            + const.MONTHLY_FREQUENCY
-            + const.YEARLY_FREQUENCY
-        ):
-            uom = {
-                "every-n-days": "day(s)",
-                "every-n-weeks": "week(s)",
-                "every-n-months": "month(s)",
-                "every-n-years": "year(s)",
-                "after-n-days": "day(s)",
-                "after-n-weeks": "week(s)",
-                "after-n-months": "month(s)",
-                "after-n-years": "year(s)",
+        optional(const.CONF_NOTES, options): selector.TextSelector(
+            selector.TextSelectorConfig(multiline=True)
+        ),
+        vol.Required(const.SECTION_DISPLAY): _section(
+            {
+                optional(
+                    const.CONF_ICON_NORMAL, options, const.DEFAULT_ICON_NORMAL
+                ): selector.IconSelector(),
+                optional(
+                    const.CONF_ICON_TOMORROW, options, const.DEFAULT_ICON_TOMORROW
+                ): selector.IconSelector(),
+                optional(
+                    const.CONF_ICON_TODAY, options, const.DEFAULT_ICON_TODAY
+                ): selector.IconSelector(),
+                optional(
+                    const.CONF_ICON_OVERDUE, options, const.DEFAULT_ICON_OVERDUE
+                ): selector.IconSelector(),
+                optional(ATTR_HIDDEN, options, False): selector.BooleanSelector(),
+                optional(
+                    const.CONF_SHOW_OVERDUE_TODAY,
+                    options,
+                    const.DEFAULT_SHOW_OVERDUE_TODAY,
+                ): selector.BooleanSelector(),
             }
-            options_schema[required(const.CONF_PERIOD, handler.options)] = (
-                selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1,
-                        max=1000,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement=uom[frequency],
-                    )
-                )
-            )
-
-        if frequency in const.YEARLY_FREQUENCY:
-            options_schema[optional(const.CONF_DATE, handler.options)] = (
-                selector.TextSelector()
-            )
-
-        if frequency in const.MONTHLY_FREQUENCY:
-            options_schema[optional(const.CONF_DAY_OF_MONTH, handler.options)] = (
-                selector.NumberSelector(
+        ),
+        vol.Required(const.SECTION_ADVANCED): _section(
+            {
+                optional(
+                    const.CONF_FORECAST_DATES, options, const.DEFAULT_FORECAST_DATES
+                ): selector.NumberSelector(
                     selector.NumberSelectorConfig(
                         min=0,
-                        max=31,
+                        max=100,
                         mode=selector.NumberSelectorMode.BOX,
+                        step=1,
                     )
-                )
-            )
+                ),
+                optional(const.CONF_MANUAL, options, False): selector.BooleanSelector(),
+            }
+        ),
+    }
 
-            options_schema[
-                optional(const.CONF_WEEKDAY_ORDER_NUMBER, handler.options)
-            ] = selector.SelectSelector(
+
+async def general_config_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Generate the first step for a new chore."""
+    return vol.Schema(
+        {
+            required(CONF_NAME, handler.options): selector.TextSelector(),
+            **_general_schema(handler.options),
+        }
+    )
+
+
+async def general_options_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Generate the first step for an existing chore."""
+    return vol.Schema(_general_schema(handler.options))
+
+
+async def detail_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
+    """Generate the second step, with the fields of the selected frequency."""
+    options = handler.options
+    frequency = options[const.CONF_FREQUENCY]
+    if frequency in const.BLANK_FREQUENCY:
+        return vol.Schema({})
+
+    monthly = frequency in const.MONTHLY_FREQUENCY
+    schema: dict[vol.Marker, Any] = {
+        required(const.CONF_PERIOD, options, 1): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=1,
+                max=1000,
+                mode=selector.NumberSelectorMode.BOX,
+                unit_of_measurement=frequency.rsplit("-", 1)[1],
+            )
+        )
+    }
+
+    if frequency in const.YEARLY_FREQUENCY:
+        schema[optional(const.CONF_DATE, options)] = selector.TextSelector()
+
+    if monthly:
+        schema[optional(const.CONF_DAY_OF_MONTH, options)] = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0, max=31, mode=selector.NumberSelectorMode.BOX
+            )
+        )
+        schema[optional(const.CONF_WEEKDAY_ORDER_NUMBER, options)] = (
+            selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=const.ORDER_OPTIONS,
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             )
+        )
 
-            options_schema[optional(const.CONF_FORCE_WEEK_NUMBERS, handler.options)] = (
-                selector.BooleanSelector()
+    if monthly or frequency in const.WEEKLY_FREQUENCY:
+        schema[optional(const.CONF_CHORE_DAY, options)] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=const.WEEKDAY_OPTIONS,
+                mode=selector.SelectSelectorMode.DROPDOWN,
             )
+        )
 
-            options_schema[optional(const.CONF_DUE_DATE_OFFSET, handler.options)] = (
-                selector.NumberSelector(
+    schema[required(const.CONF_START_DATE, options, helpers.now().date())] = (
+        selector.DateSelector()
+    )
+
+    if monthly:
+        schema[vol.Required(const.SECTION_MONTH)] = _section(
+            {
+                optional(
+                    const.CONF_FORCE_WEEK_NUMBERS, options
+                ): selector.BooleanSelector(),
+                optional(
+                    const.CONF_DUE_DATE_OFFSET, options, 0
+                ): selector.NumberSelector(
                     selector.NumberSelectorConfig(
                         min=-7,
                         max=7,
                         mode=selector.NumberSelectorMode.SLIDER,
-                        unit_of_measurement="day(s)",
+                        unit_of_measurement="days",
                     )
-                )
-            )
+                ),
+            }
+        )
 
-        if frequency in (const.WEEKLY_FREQUENCY + const.MONTHLY_FREQUENCY):
-            options_schema[optional(const.CONF_CHORE_DAY, handler.options)] = (
-                selector.SelectSelector(
-                    selector.SelectSelectorConfig(
-                        options=const.WEEKDAY_OPTIONS,
-                    )
-                )
+    if frequency not in const.YEARLY_FREQUENCY:
+        months = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=const.MONTH_OPTIONS, mode=selector.SelectSelectorMode.DROPDOWN
             )
-
-        if frequency not in const.YEARLY_FREQUENCY:
-            options_schema[
+        )
+        schema[vol.Required(const.SECTION_SEASON)] = _section(
+            {
                 optional(
-                    const.CONF_FIRST_MONTH, handler.options, const.DEFAULT_FIRST_MONTH
-                )
-            ] = selector.SelectSelector(
-                selector.SelectSelectorConfig(options=const.MONTH_OPTIONS)
-            )
-            options_schema[
+                    const.CONF_FIRST_MONTH, options, const.DEFAULT_FIRST_MONTH
+                ): months,
                 optional(
-                    const.CONF_LAST_MONTH, handler.options, const.DEFAULT_LAST_MONTH
-                )
-            ] = selector.SelectSelector(
-                selector.SelectSelectorConfig(options=const.MONTH_OPTIONS)
-            )
-
-        options_schema[
-            required(const.CONF_START_DATE, handler.options, helpers.now().date())
-        ] = selector.DateSelector()
-
-    return vol.Schema(options_schema)
+                    const.CONF_LAST_MONTH, options, const.DEFAULT_LAST_MONTH
+                ): months,
+            }
+        )
+    return vol.Schema(schema)
 
 
-async def choose_details_step(_: dict[str, Any]) -> str:
-    """Return next step_id for options flow."""
+async def next_step(options: dict[str, Any]) -> str | None:
+    """Skip the second step for a chore without a schedule."""
+    if options[const.CONF_FREQUENCY] in const.BLANK_FREQUENCY:
+        return None
     return "detail"
 
 
+async def _detail_placeholders(handler: SchemaCommonFlowHandler) -> dict[str, str]:
+    """Show the selected frequency above the second step."""
+    frequency = handler.options[const.CONF_FREQUENCY]
+    labels = {option["value"]: option["label"] for option in const.FREQUENCY_OPTIONS}
+    return {"frequency": labels[frequency]}
+
+
+DETAIL_STEP = SchemaFlowFormStep(
+    detail_schema,
+    validate_user_input=_validate_detail,
+    description_placeholders=_detail_placeholders,
+)
 CONFIG_FLOW: dict[str, SchemaFlowFormStep | SchemaFlowMenuStep] = {
-    "user": SchemaFlowFormStep(general_config_schema, next_step=choose_details_step),
-    "detail": SchemaFlowFormStep(
-        detail_config_schema, validate_user_input=_validate_config
+    "user": SchemaFlowFormStep(
+        general_config_schema,
+        validate_user_input=_validate_general,
+        next_step=next_step,
     ),
+    "detail": DETAIL_STEP,
 }
 OPTIONS_FLOW: dict[str, SchemaFlowFormStep | SchemaFlowMenuStep] = {
-    "init": SchemaFlowFormStep(general_options_schema, next_step=choose_details_step),
-    "detail": SchemaFlowFormStep(
-        detail_config_schema, validate_user_input=_validate_config
+    "init": SchemaFlowFormStep(
+        general_options_schema,
+        validate_user_input=_validate_general,
+        next_step=next_step,
     ),
+    "detail": DETAIL_STEP,
 }
 
 

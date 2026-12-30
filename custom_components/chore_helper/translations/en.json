@@ -4,100 +4,171 @@
         "step": {
             "user": {
                 "title": "Chore (1/2)",
-                "description": "Enter the sensor name and configure sensor parameters.",
+                "description": "Choose how the chore repeats.",
                 "data": {
-                    "name": "Friendly name",
-                    "hidden": "Hide in calendar",
-                    "frequency": "Frequency",
-                    "manual_update": "Manual update - sensor state updated manually by a service (Blueprint)",
-                    "icon_normal": "Icon (mdi:broom) - optional",
-                    "icon_tomorrow": "Icon due tomorrow (mdi:bell-outline) - optional",
-                    "icon_today": "Icon due today (mdi:bell) - optional",
-                    "icon_overdue": "Icon overdue (mdi:bell-alert) - optional",
-                    "forecast_dates": "Number of future due dates to forecast",
-                    "show_overdue_today": "Show overdue chore today on calendar"
+                    "name": "Name",
+                    "frequency": "Repeat",
+                    "notes": "Notes"
+                },
+                "data_description": {
+                    "frequency": "\"Every\" uses fixed dates from the start date. \"After completion\" counts from the day that you complete the chore. A chore without a schedule is due only on the dates that an automation or an action adds.",
+                    "notes": "Shown with the chore and in the calendar, for example which product to use."
+                },
+                "sections": {
+                    "display": {
+                        "name": "Icons and calendar",
+                        "description": "An icon that you set on the entity itself replaces these icons.",
+                        "data": {
+                            "icon_normal": "Icon",
+                            "icon_tomorrow": "Icon when due tomorrow",
+                            "icon_today": "Icon when due today",
+                            "icon_overdue": "Icon when overdue",
+                            "hidden": "Hide in the calendar",
+                            "show_overdue_today": "Show on the current day in the calendar when overdue"
+                        }
+                    },
+                    "advanced": {
+                        "name": "Advanced",
+                        "data": {
+                            "forecast_dates": "Future dates to calculate",
+                            "manual_update": "Update the due date only with an action"
+                        },
+                        "data_description": {
+                            "forecast_dates": "The number of dates that the calendar shows after the next due date.",
+                            "manual_update": "For automations that change the dates first. The due date changes only after an action of Chore Helper."
+                        }
+                    }
                 }
             },
             "detail": {
                 "title": "Chore (2/2)",
-                "description": "Configure the schedule of the chore.",
+                "description": "Repeat: **{frequency}**",
                 "data": {
-                    "date": "Due date (mm/dd)",
-                    "entities": "List of entities (comma separated)",
-                    "chore_day": "Due day",
-                    "first_month": "First due month",
-                    "last_month": "Last due month",
-                    "period": "Due every/after",
-                    "start_date": "Start date",
-                    "day_of_month": "Day of month",
-                    "due_date_offset": "Offset each due date",
-                    "weekday_order_number": "Order of the weekday in the month (e.g. first Wednesday of the month)",
-                    "force_week_order_numbers": "Order of week in a month instead of order of weekday (e.g. on Wednesday of the first week)"
+                    "period": "Interval",
+                    "date": "Date (month/day)",
+                    "day_of_month": "Day of the month",
+                    "weekday_order_number": "Which weekday of the month",
+                    "chore_day": "Weekday",
+                    "start_date": "Start date"
+                },
+                "data_description": {
+                    "period": "The number of days, weeks, months or years between two due dates.",
+                    "date": "For example 12/31. If empty, the chore uses the day of the start date.",
+                    "day_of_month": "Leave this empty to use the day of the start date. A short month uses its last day. A weekday replaces this day.",
+                    "weekday_order_number": "For example \"last\", together with the weekday Friday.",
+                    "chore_day": "If empty, the chore uses the day of the start date.",
+                    "start_date": "The first possible due date."
+                },
+                "sections": {
+                    "month_options": {
+                        "name": "More month options",
+                        "data": {
+                            "force_week_order_numbers": "Count weeks instead of weekdays",
+                            "due_date_offset": "Move each due date"
+                        },
+                        "data_description": {
+                            "force_week_order_numbers": "For example the Wednesday of the first week, instead of the first Wednesday.",
+                            "due_date_offset": "A negative number makes the chore due earlier."
+                        }
+                    },
+                    "season": {
+                        "name": "Season",
+                        "description": "The chore is due only from the first month to the last month.",
+                        "data": {
+                            "first_month": "First month",
+                            "last_month": "Last month"
+                        }
+                    }
                 }
             }
         },
         "error": {
-            "value": "Invalid value. Please check your input!",
-            "icon": "Icons should be specified in the form 'prefix:name'.",
-            "days": "Select 1 or more days!",
-            "entities": "Entity does not exist!",
-            "month_day": "Invalid date format!",
-            "time": "Invalid time format!",
-            "weekday_order_number": "Select 1 or more days",
-            "week_order_number": "Select 1 or more weeks",
-            "period": "Period must be a number between 1 and 1000",
-            "date": "Invalid date format!"
-        },
-        "abort": {
-            "single_instance_allowed": "Only a single configuration of Chore Helper is allowed."
+            "month_day": "Enter a valid date as month/day, for example 12/31."
         }
     },
     "options": {
         "step": {
             "init": {
                 "title": "Chore (1/2)",
-                "description": "Change sensor parameters.",
+                "description": "Change how the chore repeats.",
                 "data": {
-                    "hidden": "Hide in calendar",
-                    "frequency": "Frequency",
-                    "manual_update": "Manual update - sensor state updated manually by a service (Blueprint)",
-                    "icon_normal": "Icon (mdi:broom) - optional",
-                    "icon_tomorrow": "Icon due tomorrow (mdi:bell-outline) - optional",
-                    "icon_today": "Icon due today (mdi:bell) - optional",
-                    "icon_overdue": "Icon overdue (mdi:bell-alert) - optional",
-                    "forecast_dates": "Number of future due dates to forecast",
-                    "show_overdue_today": "Show overdue chore today on calendar"
+                    "frequency": "Repeat",
+                    "notes": "Notes"
+                },
+                "data_description": {
+                    "frequency": "\"Every\" uses fixed dates from the start date. \"After completion\" counts from the day that you complete the chore. A chore without a schedule is due only on the dates that an automation or an action adds.",
+                    "notes": "Shown with the chore and in the calendar, for example which product to use."
+                },
+                "sections": {
+                    "display": {
+                        "name": "Icons and calendar",
+                        "description": "An icon that you set on the entity itself replaces these icons.",
+                        "data": {
+                            "icon_normal": "Icon",
+                            "icon_tomorrow": "Icon when due tomorrow",
+                            "icon_today": "Icon when due today",
+                            "icon_overdue": "Icon when overdue",
+                            "hidden": "Hide in the calendar",
+                            "show_overdue_today": "Show on the current day in the calendar when overdue"
+                        }
+                    },
+                    "advanced": {
+                        "name": "Advanced",
+                        "data": {
+                            "forecast_dates": "Future dates to calculate",
+                            "manual_update": "Update the due date only with an action"
+                        },
+                        "data_description": {
+                            "forecast_dates": "The number of dates that the calendar shows after the next due date.",
+                            "manual_update": "For automations that change the dates first. The due date changes only after an action of Chore Helper."
+                        }
+                    }
                 }
             },
             "detail": {
                 "title": "Chore (2/2)",
-                "description": "Configure the schedule of the chore.",
+                "description": "Repeat: **{frequency}**",
                 "data": {
-                    "date": "Due date (mm/dd)",
-                    "entities": "List of entities (comma separated)",
-                    "chore_day": "Due day",
-                    "first_month": "First due month",
-                    "last_month": "Last due month",
-                    "period": "Due every/after",
-                    "start_date": "Start date",
-                    "day_of_month": "Day of month",
-                    "due_date_offset": "Offset each due date",
-                    "weekday_order_number": "Order of the weekday in the month (e.g. first Wednesday of the month)",
-                    "force_week_order_numbers": "Order of week in a month instead of order of weekday (e.g. on Wednesday of the first week)"
+                    "period": "Interval",
+                    "date": "Date (month/day)",
+                    "day_of_month": "Day of the month",
+                    "weekday_order_number": "Which weekday of the month",
+                    "chore_day": "Weekday",
+                    "start_date": "Start date"
+                },
+                "data_description": {
+                    "period": "The number of days, weeks, months or years between two due dates.",
+                    "date": "For example 12/31. If empty, the chore uses the day of the start date.",
+                    "day_of_month": "Leave this empty to use the day of the start date. A short month uses its last day. A weekday replaces this day.",
+                    "weekday_order_number": "For example \"last\", together with the weekday Friday.",
+                    "chore_day": "If empty, the chore uses the day of the start date.",
+                    "start_date": "The first possible due date."
+                },
+                "sections": {
+                    "month_options": {
+                        "name": "More month options",
+                        "data": {
+                            "force_week_order_numbers": "Count weeks instead of weekdays",
+                            "due_date_offset": "Move each due date"
+                        },
+                        "data_description": {
+                            "force_week_order_numbers": "For example the Wednesday of the first week, instead of the first Wednesday.",
+                            "due_date_offset": "A negative number makes the chore due earlier."
+                        }
+                    },
+                    "season": {
+                        "name": "Season",
+                        "description": "The chore is due only from the first month to the last month.",
+                        "data": {
+                            "first_month": "First month",
+                            "last_month": "Last month"
+                        }
+                    }
                 }
             }
         },
         "error": {
-            "value": "Invalid value. Please check your input!",
-            "icon": "Icons should be specified in the form 'prefix:name'.",
-            "days": "Select 1 or more days!",
-            "entities": "Entity does not exist!",
-            "month_day": "Invalid date format!",
-            "time": "Invalid time format!",
-            "weekday_order_number": "Select 1 or more days",
-            "week_order_number": "Select 1 or more weeks",
-            "period": "Period must be a number between 1 and 1000",
-            "date": "Invalid date format!"
+            "month_day": "Enter a valid date as month/day, for example 12/31."
         }
     },
     "services": {

@@ -82,7 +82,7 @@ That's where the "after" prefix comes in. With an "after" chore, once you've com
 
 ### Time Period Options
 
-The time periods are daily, weekly, monthly, yearly, and custom. All of the options except custom allow entering a numeric period of the selected units (e.g. 7 days, 1 week, 6 months, etc...). The time periods other than yearly and custom can also be configured with starting and ending months each year. Custom chores do not schedule any due dates automatically, allowing you to call a service to schedule the next chore date however you'd like.
+The time periods are daily, weekly, monthly, yearly, and no schedule. All of the options except "No schedule" allow entering a numeric period of the selected units (e.g. 7 days, 1 week, 6 months, etc...). The time periods other than yearly and "No schedule" can also be configured with starting and ending months each year. Chores without a schedule do not get any due dates automatically. Use the `chore_helper.add_date` action to make them due, for example when an appliance finishes.
 
 Daily chores simply get scheduled to occur every day, or every N days.
 
@@ -95,6 +95,10 @@ Monthly chores can be scheduled in several ways based on the options you choose:
 - With none of the options chosen, it will simply be due on the first possible day of the next due month
 
 Yearly chores are scheduled to occur on a certain day and month each year, or every N years.
+
+### Notes
+
+A chore can have notes, for example which product to use. The notes are an attribute of the chore and the description of its calendar events.
 
 ### Chore Attributes
 
@@ -115,7 +119,7 @@ This service can be called to mark a chore as completed. It will automatically s
 
 ### chore_helper.add_date
 
-This service can be called to add a due date to a chore manually. This is useful for custom chores that don't have any due dates scheduled automatically. An added date stays due until the chore is completed on or after that date.
+This service can be called to add a due date to a chore manually. This is useful for chores that don't have any due dates scheduled automatically. An added date stays due until the chore is completed on or after that date.
 
 | Service Data Attribute | Optional | Description                                                |
 | ---------------------- | -------- | ---------------------------------------------------------- |

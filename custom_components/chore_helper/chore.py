@@ -56,6 +56,7 @@ class Chore(RestoreEntity):
         "_offset_dates",
         "_add_dates",
         "_remove_dates",
+        "notes",
         "show_overdue_today",
         "config_entry",
         "last_completed",
@@ -71,6 +72,7 @@ class Chore(RestoreEntity):
             else config.get(CONF_NAME)
         )
         self._hidden = config.get(ATTR_HIDDEN, False)
+        self.notes: str | None = config.get(const.CONF_NOTES)
         self._manual = config.get(const.CONF_MANUAL)
         first_month = config.get(const.CONF_FIRST_MONTH, const.DEFAULT_FIRST_MONTH)
         months = [m["value"] for m in const.MONTH_OPTIONS]
@@ -226,7 +228,7 @@ class Chore(RestoreEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the state attributes."""
-        return {
+        attributes = {
             const.ATTR_LAST_COMPLETED: self.last_completed,
             const.ATTR_LAST_UPDATED: self.last_updated,
             const.ATTR_OVERDUE: self.overdue,
@@ -237,6 +239,9 @@ class Chore(RestoreEntity):
             const.ATTR_REMOVE_DATES: self.remove_dates,
             ATTR_UNIT_OF_MEASUREMENT: self.native_unit_of_measurement,
         }
+        if self.notes:
+            attributes[const.ATTR_NOTES] = self.notes
+        return attributes
 
     def __repr__(self) -> str:
         """Return main sensor parameters."""
