@@ -1,21 +1,17 @@
+<img src="assets/icon.svg" alt="" width="96" align="right">
+
 # Chore Helper for Home Assistant
 
 [![GitHub Release][releases-shield]][releases]
-[![GitHub Activity][commits-shield]][commits]
+[![Tests][tests-shield]][tests]
 [![License][license-shield]](LICENSE)
-
-[![hacs][hacsbadge]][hacs]
-![Project Maintenance][maintenance-shield]
-[![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
-
-[![Discord][discord-shield]][discord]
-[![Community Forum][forum-shield]][forum]
+[![HACS][hacsbadge]][hacs]
 
 This component allows you to set up and manage all of your recurring household chores
 in a flexible way using Home Assistant helpers.
 
-Chore Helper is in its infancy and might not work well for your use case yet. Let me
-know how it could be improved!
+This is a maintained fork of [bmcclure/ha-chore-helper](https://github.com/bmcclure/ha-chore-helper)
+by Ben McClure.
 
 **This component will set up the following platforms.**
 
@@ -30,29 +26,39 @@ calendars, automations, and sensors.
 
 ## Installation
 
-### Option 1: HACS (Recommended)
+Chore Helper needs Home Assistant 2025.10.0 or later.
 
-1. Add this repository to HACS.
-2. Search for "Chore Helper" under "Integrations".
-3. Install the integration.
-4. Restart Home Assistant.
+### Option 1: HACS (recommended)
 
-### Option 2: Manual
+[![Open the repository in HACS][my-hacs-badge]][my-hacs]
 
-1. Using the tool of choice open the directory (folder) for your HA configuration (where you find `configuration.yaml`).
-2. If you do not have a `custom_components` directory (folder) there, you need to create it.
-3. In the `custom_components` directory (folder) create a new folder called `chore_helper`.
-4. Download _all_ the files from the `custom_components/chore_helper/` directory (folder) in this repository.
-5. Place the files you downloaded in the new directory (folder) you created.
-6. Restart Home Assistant.
+1. Use the button, or add `https://github.com/beschoenen/ha-chore-helper` to HACS as a
+   custom repository of the type "Integration".
+2. Download "Chore Helper".
 
+You do not need to restart Home Assistant after the first download. You can add a chore
+immediately.
+
+### Option 2: manual
+
+1. Copy the folder `custom_components/chore_helper` to the folder `custom_components` of your
+   Home Assistant configuration. Create that folder if it does not exist.
+2. Restart Home Assistant.
+
+### Updates
+
+Restart Home Assistant after each update. Python keeps the old version in memory until then,
+also if you reload the integration.
 
 ## Configuration
 
+[![Add a chore][my-flow-badge]][my-flow]
+
 All configuration is done in the UI.
 
-1. In the HA UI go to "Settings" -> "Devices & Services" -> "Helpers", click the "Create Helper" button, and search for Chore
-2. Enter your chore details and submit to add the helper.
+1. Use the button, or go to "Settings" > "Devices & services" > "Helpers" and select
+   "Create helper" > "Chore Helper".
+2. Enter the details of the chore and submit the form.
 
 ## Scheduling
 
@@ -145,17 +151,14 @@ If you want to contribute to this please read the [Contribution guidelines](CONT
 
 ***
 
-[buymecoffee]: https://www.buymeacoffee.com/benmcclure
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[commits-shield]: https://img.shields.io/github/commit-activity/y/bmcclure/ha-chore-helper.svg?style=for-the-badge
-[commits]: https://github.com/bmcclure/ha-chore-helper/commits/master
-[hacs]: https://github.com/custom-components/hacs
+[hacs]: https://hacs.xyz
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[discord]: https://discord.gg/Qa5fW2R
-[discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
-[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
-[forum]: https://community.home-assistant.io/
-[license-shield]: https://img.shields.io/github/license/custom-components/blueprint.svg?style=for-the-badge
-[maintenance-shield]: https://img.shields.io/badge/maintainer-Ben%20McClure%20%40bmcclure-blue.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/bmcclure/ha-chore-helper.svg?style=for-the-badge
-[releases]: https://github.com/bmcclure/ha-chore-helper/releases
+[license-shield]: https://img.shields.io/github/license/beschoenen/ha-chore-helper.svg?style=for-the-badge
+[my-flow]: https://my.home-assistant.io/redirect/config_flow_start/?domain=chore_helper
+[my-flow-badge]: https://my.home-assistant.io/badges/config_flow_start.svg
+[my-hacs]: https://my.home-assistant.io/redirect/hacs_repository/?owner=beschoenen&repository=ha-chore-helper&category=integration
+[my-hacs-badge]: https://my.home-assistant.io/badges/hacs_repository.svg
+[releases]: https://github.com/beschoenen/ha-chore-helper/releases
+[releases-shield]: https://img.shields.io/github/release/beschoenen/ha-chore-helper.svg?style=for-the-badge
+[tests]: https://github.com/beschoenen/ha-chore-helper/actions/workflows/test.yml
+[tests-shield]: https://img.shields.io/github/actions/workflow/status/beschoenen/ha-chore-helper/test.yml?branch=main&label=tests&style=for-the-badge
