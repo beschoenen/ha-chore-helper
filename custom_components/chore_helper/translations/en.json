@@ -104,10 +104,6 @@
             "name": "Add date",
             "description": "Manually add chore date.",
             "fields": {
-                "entity_id": {
-                    "name": "Entity ID",
-                    "description": "The chore sensor entity_id"
-                },
                 "date": {
                     "name": "Date",
                     "description": "Chore date to add."
@@ -118,10 +114,6 @@
             "name": "Complete",
             "description": "Set the last_completed attribute to the current date and time.",
             "fields": {
-                "entity_id": {
-                    "name": "Entity ID",
-                    "description": "The chore sensor entity_id"
-                },
                 "last_completed": {
                     "name": "Last completed",
                     "description": "Date and time of the last chore completion (optional)."
@@ -132,13 +124,9 @@
             "name": "Offset date",
             "description": "Move the chore date by a number of days.",
             "fields": {
-                "entity_id": {
-                    "name": "Entity ID",
-                    "description": "The chore sensor entity_id"
-                },
                 "date": {
                     "name": "Date",
-                    "description": "Chore date to move."
+                    "description": "Chore date to move. The next due date if empty."
                 },
                 "offset": {
                     "name": "Offset",
@@ -148,27 +136,17 @@
         },
         "remove_date": {
             "name": "Remove date",
-            "description": "Remove automatically calculated chore date.",
+            "description": "Remove a calculated or added chore date.",
             "fields": {
-                "entity_id": {
-                    "name": "Entity ID",
-                    "description": "The chore sensor entity_id"
-                },
                 "date": {
                     "name": "Date",
-                    "description": "Chore date to remove."
+                    "description": "Chore date to remove. The next due date if empty."
                 }
             }
         },
         "update_state": {
             "name": "Update state",
-            "description": "Update the entity state and attributes. Used with the manual_update option, do defer the update after changing the automatically created schedule by automation triggered by the chore_helper_loaded event.",
-            "fields": {
-                "entity_id": {
-                    "name": "Entity ID",
-                    "description": "The chore sensor entity_id"
-                }
-            }
+            "description": "Update the entity state and attributes. Used with the manual_update option, to defer the update after changing the automatically created schedule by automation triggered by the chore_helper_loaded event."
         }
     }
 }
